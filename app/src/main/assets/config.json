@@ -32,6 +32,15 @@
             "name": "Exiled",
             "description": "Here be dragons",
             "url": "https://www.vipvgm.net/roster-exiled.min.json"
+        },
+        {
+            "id": "omni",
+            "order": 5,
+            "name": "Omni",
+            "description": "All of the above",
+            "extras": {
+                "component_playlists": ["vip", "source", "mellow", "exiled"]
+            }
         }
     ]
 }

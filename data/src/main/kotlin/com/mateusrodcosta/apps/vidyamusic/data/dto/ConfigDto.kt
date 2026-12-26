@@ -17,7 +17,7 @@ data class PlaylistConfigDto(
     val order: Int,
     val name: String,
     val description: String,
-    @Serializable(with = URLSerializer::class) val url: PlaylistUrl,
+    @Serializable(with = URLSerializer::class) val url: PlaylistUrl? = null,
     @SerialName("is_source") val isSource: Boolean = false,
     val extras: ExtrasDto? = null,
 )
@@ -25,4 +25,5 @@ data class PlaylistConfigDto(
 @Serializable
 data class ExtrasDto(
     @SerialName("source_path") val sourcePath: String? = null,
+    @SerialName("component_playlists") val componentPlaylists: List<String>? = null,
 )

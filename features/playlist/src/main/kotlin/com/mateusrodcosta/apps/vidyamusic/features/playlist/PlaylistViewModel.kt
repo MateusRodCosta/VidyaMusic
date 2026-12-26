@@ -7,6 +7,7 @@ import com.mateusrodcosta.apps.vidyamusic.domain.player.PlayerState
 import com.mateusrodcosta.apps.vidyamusic.domain.repository.PreferencesRepository
 import com.mateusrodcosta.apps.vidyamusic.domain.usecases.GetAvailablePlaylistsUseCase
 import com.mateusrodcosta.apps.vidyamusic.domain.usecases.LoadPlaylistUseCase
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +27,9 @@ class PlaylistViewModel(
     private val _uiState = MutableStateFlow(PlaylistUiState())
     val uiState: StateFlow<PlaylistUiState> = _uiState.asStateFlow()
 
+    private var loadPlaylistJob: Job? = null
+    private var lastRequestedPlaylistId: String? = null
+
     val playerState = audioController.playerState
     val currentTrack = audioController.currentTrack
 
@@ -38,7 +42,9 @@ class PlaylistViewModel(
     fun fetchInitialData(shouldPlay: Boolean = true) {
         if (_uiState.value.selectedPlaylist != null) return
 
-        viewModelScope.launch {
+        loadPlaylistJob?.cancel()
+        lastRequestedPlaylistId = null
+        loadPlaylistJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
             getAvailablePlaylistsUseCase().onSuccess { playlists ->
@@ -50,7 +56,9 @@ class PlaylistViewModel(
     }
 
     fun selectPlaylist(playlistId: String) {
-        viewModelScope.launch {
+        loadPlaylistJob?.cancel()
+        lastRequestedPlaylistId = playlistId
+        loadPlaylistJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
             loadPlaylist(playlistId, shouldPlay = true)
@@ -88,10 +96,10 @@ class PlaylistViewModel(
     }
 
     fun reload() {
-        val currentPlaylistId = _uiState.value.selectedPlaylist?.id
+        val targetPlaylistId = lastRequestedPlaylistId ?: _uiState.value.selectedPlaylist?.id
 
-        if (currentPlaylistId != null) {
-            selectPlaylist(currentPlaylistId)
+        if (targetPlaylistId != null) {
+            selectPlaylist(targetPlaylistId)
         } else {
             _uiState.update { it.copy(selectedPlaylist = null, error = null) }
             fetchInitialData()

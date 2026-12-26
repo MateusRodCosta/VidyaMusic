@@ -4,6 +4,7 @@ import com.mateusrodcosta.apps.vidyamusic.data.dto.ConfigFileDto
 import com.mateusrodcosta.apps.vidyamusic.data.source.AssetFileReader
 import com.mateusrodcosta.apps.vidyamusic.domain.entity.ConfigFileEntity
 import com.mateusrodcosta.apps.vidyamusic.domain.entity.PlaylistConfigEntity
+import com.mateusrodcosta.apps.vidyamusic.domain.entity.PlaylistSource
 import com.mateusrodcosta.apps.vidyamusic.domain.repository.ConfigRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -31,15 +32,27 @@ class ConfigRepositoryImpl(
                 val configFileDto = jsonParser.decodeFromString<ConfigFileDto>(jsonString)
 
                 val playlistConfigEntities = configFileDto.playlists.map { dto ->
+                    val components = dto.extras?.componentPlaylists
+                    val source = if (!components.isNullOrEmpty()) {
+                        PlaylistSource.Composite(componentPlaylists = components)
+                    } else {
+                        val url = requireNotNull(dto.url) {
+                            "Playlist '${dto.id}' must define either 'url' or 'extras.component_playlists'"
+                        }
+                        PlaylistSource.Single(
+                            url = url,
+                            isSource = dto.isSource,
+                            sourcePath = dto.extras?.sourcePath,
+                        )
+                    }
+
                     PlaylistConfigEntity(
                         id = dto.id,
                         order = dto.order,
                         name = dto.name,
                         description = dto.description,
-                        url = dto.url,
                         isDefault = (dto.id == configFileDto.defaultPlaylist),
-                        isSource = dto.isSource,
-                        sourcePath = dto.extras?.sourcePath
+                        source = source,
                     )
                 }
                 val configFileEntity = ConfigFileEntity(
