@@ -4,9 +4,11 @@ import android.content.ComponentName
 import android.content.Context
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -14,6 +16,7 @@ import com.mateusrodcosta.apps.vidyamusic.data.R
 import com.mateusrodcosta.apps.vidyamusic.domain.entity.TrackEntity
 import com.mateusrodcosta.apps.vidyamusic.domain.player.AudioController
 import com.mateusrodcosta.apps.vidyamusic.domain.player.PlayerState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,6 +56,7 @@ class AudioControllerImpl(
     override val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
 
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
+    private val controllerDeferred = CompletableDeferred<MediaController>()
     private var progressJob: Job? = null
     private var playlistSetupJob: Job? = null
     private var hasProgressSubscribers = false
@@ -68,8 +72,19 @@ class AudioControllerImpl(
             SessionToken(context, ComponentName(context, PlaybackService::class.java))
         controllerFuture = MediaController.Builder(context, sessionToken).buildAsync()
         controllerFuture?.addListener({
-            mediaController = controllerFuture?.get()
-            mediaController?.addListener(playerListener)
+            runCatching { controllerFuture?.get() }
+                .onSuccess { controller ->
+                    if (controller != null) {
+                        mediaController = controller
+                        controller.addListener(playerListener)
+                        val currentId = controller.currentMediaItem?.mediaId?.toIntOrNull()
+                        if (currentId != null && _currentTrack.value == null) {
+                            _currentTrack.value = tracksById[currentId]
+                        }
+                        updateState()
+                        controllerDeferred.complete(controller)
+                    }
+                }
         }, ContextCompat.getMainExecutor(context))
 
         combine(
@@ -96,18 +111,29 @@ class AudioControllerImpl(
     private val playerListener = object : Player.Listener {
         override fun onPlaybackStateChanged(playbackState: Int) = updateState()
         override fun onIsPlayingChanged(isPlaying: Boolean) = updateState()
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateState()
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) = updateState()
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val trackId = mediaItem?.mediaId?.toIntOrNull()
             _currentTrack.value = trackId?.let { tracksById[it] }
+            updateState()
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            syncProgress()
         }
 
         override fun onPlayerError(error: PlaybackException) {
+            updateState()
             if (error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
                 error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
             ) {
-
                 Toast.makeText(
                     context,
                     R.string.audio_controller_lost_connection,
@@ -117,18 +143,24 @@ class AudioControllerImpl(
         }
     }
 
+    private fun resolveDurationMs(player: Player): Long {
+        val duration = player.duration
+        return if (duration == C.TIME_UNSET || duration < 0L) 0L else duration
+    }
+
     private fun updateState() {
         val player = mediaController ?: return
 
         _playerState.value = when {
-            player.playbackState == Player.STATE_BUFFERING -> PlayerState.BUFFERING
+            player.playerError != null -> PlayerState.ERROR
+            player.playbackState == Player.STATE_BUFFERING && player.playWhenReady -> PlayerState.BUFFERING
             player.isPlaying -> PlayerState.PLAYING
+            (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING) &&
+                !player.playWhenReady -> PlayerState.PAUSED
             player.playbackState == Player.STATE_READY && !player.isPlaying -> PlayerState.PAUSED
-            player.playbackState == Player.STATE_IDLE -> PlayerState.IDLE
-            else -> PlayerState.ERROR
+            else -> PlayerState.IDLE
         }
 
-        _durationMs.value = player.duration.coerceAtLeast(0L)
         syncProgress()
 
         if (player.isPlaying && hasProgressSubscribers) {
@@ -140,8 +172,12 @@ class AudioControllerImpl(
 
     private fun syncProgress() {
         val player = mediaController ?: return
-        _currentPositionMs.value = player.currentPosition.coerceAtLeast(0L)
-        _bufferedPositionMs.value = player.bufferedPosition.coerceAtLeast(0L)
+        val duration = resolveDurationMs(player)
+        _durationMs.value = duration
+        val rawPosition = player.currentPosition.coerceAtLeast(0L)
+        val rawBuffered = player.bufferedPosition.coerceAtLeast(0L)
+        _currentPositionMs.value = if (duration > 0L) rawPosition.coerceAtMost(duration) else rawPosition
+        _bufferedPositionMs.value = if (duration > 0L) rawBuffered.coerceAtMost(duration) else rawBuffered
     }
 
     private fun startPollingProgress() {
@@ -157,6 +193,17 @@ class AudioControllerImpl(
     private fun stopPollingProgress() {
         progressJob?.cancel()
         progressJob = null
+    }
+
+    private inline fun withController(crossinline block: (MediaController) -> Unit) {
+        val controller = mediaController
+        if (controller != null) {
+            block(controller)
+        } else {
+            scope.launch {
+                block(controllerDeferred.await())
+            }
+        }
     }
 
     override fun startPlaylist(
@@ -190,13 +237,20 @@ class AudioControllerImpl(
                 )
             }
 
+            val controller = mediaController ?: controllerDeferred.await()
+
             activePlaylistId = prepared.playlistId
             activeTrackCount = prepared.trackCount
             tracksById = prepared.tracksById
             trackIndexById = prepared.trackIndexById
 
             val safeStartIndex = startIndex.coerceIn(0, prepared.mediaItems.lastIndex)
-            mediaController?.apply {
+            _currentTrack.value = tracks[safeStartIndex]
+            _currentPositionMs.value = 0L
+            _bufferedPositionMs.value = 0L
+            _durationMs.value = 0L
+
+            controller.apply {
                 setMediaItems(prepared.mediaItems, safeStartIndex, 0L)
                 prepare()
                 play()
@@ -212,6 +266,11 @@ class AudioControllerImpl(
         if (player.mediaItemCount != activeTrackCount) return false
 
         val queueIndex = trackIndexById[trackId] ?: return false
+        tracksById[trackId]?.let { _currentTrack.value = it }
+        _currentPositionMs.value = 0L
+        _bufferedPositionMs.value = 0L
+        _durationMs.value = 0L
+
         if (player.playbackState == Player.STATE_IDLE) {
             player.prepare()
         }
@@ -221,30 +280,51 @@ class AudioControllerImpl(
     }
 
     override fun play() {
-        if (mediaController?.playbackState == Player.STATE_IDLE) {
-            mediaController?.prepare()
+        withController { player ->
+            if (player.playbackState == Player.STATE_IDLE) {
+                player.prepare()
+            } else if (player.playbackState == Player.STATE_ENDED) {
+                player.seekToDefaultPosition()
+            }
+            player.play()
         }
-        mediaController?.play()
     }
 
     override fun pause() {
-        mediaController?.pause()
+        withController { player ->
+            player.pause()
+        }
     }
 
     override fun stop() {
-        mediaController?.stop()
+        withController { player ->
+            player.stop()
+        }
     }
 
     override fun skipToNext() {
-        mediaController?.seekToNext()
+        withController { player ->
+            player.seekToNext()
+        }
     }
 
     override fun skipToPrevious() {
-        mediaController?.seekToPrevious()
+        withController { player ->
+            player.seekToPrevious()
+        }
     }
 
     override fun seekTo(positionMs: Long) {
-        mediaController?.seekTo(positionMs)
+        val duration = _durationMs.value
+        val targetPosition = if (duration > 0L) {
+            positionMs.coerceIn(0L, duration)
+        } else {
+            positionMs.coerceAtLeast(0L)
+        }
+        _currentPositionMs.value = targetPosition
+        withController { player ->
+            player.seekTo(targetPosition)
+        }
     }
 
     private class PreparedPlaylist(

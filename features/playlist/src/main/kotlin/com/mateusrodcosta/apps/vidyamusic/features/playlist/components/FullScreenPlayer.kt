@@ -1,12 +1,14 @@
 package com.mateusrodcosta.apps.vidyamusic.features.playlist.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -37,21 +39,22 @@ fun FullScreenPlayer(
     useLandscapeLayout: Boolean = false,
 ) {
     val isPlaying = state == PlayerState.PLAYING
+    val isPlaybackActive = isPlaying || state == PlayerState.BUFFERING
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .padding(
                 top = statusBarPaddings.calculateTopPadding(),
-                bottom = navigationBarPaddings.calculateBottomPadding()
+                bottom = navigationBarPaddings.calculateBottomPadding(),
             )
             .testTag("full_player"),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         FullScreenPlayerHeader(
             playlistName = playlistName,
             onCollapseClick = onCollapseClick,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            modifier = Modifier.padding(horizontal = 16.dp),
         )
 
         Spacer(modifier = Modifier.height(if (useLandscapeLayout) 8.dp else 16.dp))
@@ -62,11 +65,18 @@ fun FullScreenPlayer(
                     .fillMaxSize()
                     .padding(
                         horizontal = 48.dp,
-                        vertical = 16.dp
+                        vertical = 16.dp,
                     ),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                FullScreenPlayerCoverArt(modifier = Modifier.weight(1f))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    FullScreenPlayerCoverArt()
+                }
 
                 Spacer(modifier = Modifier.width(16.dp))
 
@@ -75,7 +85,7 @@ fun FullScreenPlayer(
                         .weight(2f)
                         .fillMaxHeight(),
                     verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
 
@@ -90,16 +100,17 @@ fun FullScreenPlayer(
                         currentPositionMs = currentPositionMs,
                         bufferedPositionMs = bufferedPositionMs,
                         durationMs = durationMs,
-                        onSeek = onSeek
+                        onSeek = onSeek,
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
                     FullScreenPlayerControls(
-                        isPlaying = isPlaying,
+                        isPlaying = isPlaybackActive,
                         onPlayPauseClick = onPlayPauseClick,
                         onPreviousClick = onPreviousClick,
-                        onNextClick = onNextClick
+                        onNextClick = onNextClick,
+                        useLandscapeLayout = true,
                     )
                 }
             }
@@ -108,34 +119,41 @@ fun FullScreenPlayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FullScreenPlayerCoverArt()
-
-                Spacer(modifier = Modifier.weight(1f))
+                FullScreenPlayerCoverArt(
+                    modifier = Modifier.weight(1f, fill = false),
+                )
 
                 FullScreenPlayerTrackInfo(
                     track = track,
                     isPlaying = isPlaying,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
 
-                Spacer(modifier = Modifier.weight(1f))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    FullScreenPlayerSeekBar(
+                        currentPositionMs = currentPositionMs,
+                        bufferedPositionMs = bufferedPositionMs,
+                        durationMs = durationMs,
+                        onSeek = onSeek,
+                    )
 
-                FullScreenPlayerSeekBar(
-                    currentPositionMs = currentPositionMs,
-                    bufferedPositionMs = bufferedPositionMs,
-                    durationMs = durationMs,
-                    onSeek = onSeek
-                )
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
+                    FullScreenPlayerControls(
+                        isPlaying = isPlaybackActive,
+                        onPlayPauseClick = onPlayPauseClick,
+                        onPreviousClick = onPreviousClick,
+                        onNextClick = onNextClick,
+                    )
 
-                FullScreenPlayerControls(
-                    isPlaying = isPlaying,
-                    onPlayPauseClick = onPlayPauseClick,
-                    onPreviousClick = onPreviousClick,
-                    onNextClick = onNextClick
-                )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }

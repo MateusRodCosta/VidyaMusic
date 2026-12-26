@@ -28,6 +28,7 @@ class PlaylistViewModel(
     val uiState: StateFlow<PlaylistUiState> = _uiState.asStateFlow()
 
     private var loadPlaylistJob: Job? = null
+    private var playTrackJob: Job? = null
     private var lastRequestedPlaylistId: String? = null
 
     val playerState = audioController.playerState
@@ -71,8 +72,9 @@ class PlaylistViewModel(
 
             if (shouldPlay && playlist.tracks.isNotEmpty()) {
                 val skipIntro = preferencesRepository.skipPlaylistIntro.first()
+                val applySkipIntro = skipIntro && playlist.tracks.size > 1
 
-                val tracksToPlay = if (skipIntro && playlist.tracks.size > 1)
+                val tracksToPlay = if (applySkipIntro)
                     playlist.tracks.drop(1)
                 else
                     playlist.tracks
@@ -86,7 +88,7 @@ class PlaylistViewModel(
                 audioController.startPlaylist(
                     tracks = tracksToPlay,
                     startIndex = startIndex,
-                    playlistId = playlist.id,
+                    playlistId = buildPlaylistQueueId(playlist.id, applySkipIntro),
                 )
             }
         }.onFailure { error ->
@@ -114,22 +116,39 @@ class PlaylistViewModel(
         val playlist = _uiState.value.selectedPlaylist ?: return
         val track = playlist.tracks.getOrNull(trackIndex) ?: return
 
-        if (!audioController.playTrack(playlist.id, track.id)) {
-            audioController.startPlaylist(
-                tracks = playlist.tracks,
-                startIndex = trackIndex,
-                playlistId = playlist.id,
-            )
+        playTrackJob?.cancel()
+        playTrackJob = viewModelScope.launch {
+            val skipIntro = preferencesRepository.skipPlaylistIntro.first()
+            val applySkipIntro = skipIntro && playlist.tracks.size > 1 && trackIndex > 0
+            val queueId = buildPlaylistQueueId(playlist.id, applySkipIntro)
+
+            if (!audioController.playTrack(queueId, track.id)) {
+                val tracksToPlay = if (applySkipIntro) {
+                    playlist.tracks.drop(1)
+                } else {
+                    playlist.tracks
+                }
+                val queueStartIndex = if (applySkipIntro) trackIndex - 1 else trackIndex
+                audioController.startPlaylist(
+                    tracks = tracksToPlay,
+                    startIndex = queueStartIndex,
+                    playlistId = queueId,
+                )
+            }
         }
     }
 
     fun togglePlayPause() {
-        if (playerState.value == PlayerState.PLAYING) {
+        val state = playerState.value
+        if (state == PlayerState.PLAYING || state == PlayerState.BUFFERING) {
             audioController.pause()
         } else {
             audioController.play()
         }
     }
+
+    private fun buildPlaylistQueueId(playlistId: String, skipIntroApplied: Boolean): String =
+        "$playlistId:skipIntro=$skipIntroApplied"
 
     fun skipToNext() {
         audioController.skipToNext()

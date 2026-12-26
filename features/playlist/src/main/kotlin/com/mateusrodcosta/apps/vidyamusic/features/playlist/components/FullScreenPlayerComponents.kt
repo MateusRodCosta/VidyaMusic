@@ -37,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -55,35 +54,35 @@ import com.mateusrodcosta.apps.vidyamusic.features.shared.R as RShared
 fun FullScreenPlayerHeader(
     playlistName: String,
     onCollapseClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .testTag("full_player_header"),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
             onClick = onCollapseClick,
-            modifier = Modifier.testTag("full_player_collapse")
+            modifier = Modifier.testTag("full_player_collapse"),
         ) {
             Icon(
                 imageVector = Icons.Default.KeyboardArrowDown,
                 contentDescription = stringResource(RPlaylist.string.description_icon_collapse_player),
                 modifier = Modifier.size(32.dp),
-                tint = MaterialTheme.colorScheme.onSurface
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
 
         Column(
             modifier = Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = stringResource(RPlaylist.string.playlist_fullscreen_player_playing_from).uppercase(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
-                letterSpacing = 1.5.sp
+                letterSpacing = 1.5.sp,
             )
             Text(
                 text = playlistName,
@@ -91,28 +90,26 @@ fun FullScreenPlayerHeader(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
-        Spacer(modifier = Modifier.size(32.dp))
+        Spacer(modifier = Modifier.size(48.dp))
     }
 }
 
 @Composable
 fun FullScreenPlayerCoverArt(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(16.dp)),
+        modifier = modifier.aspectRatio(1f),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
-        shadowElevation = 8.dp
+        shadowElevation = 8.dp,
     ) {
         Image(
-            painterResource(id = RShared.drawable.ic_launcher_monochrome),
+            painter = painterResource(id = RShared.drawable.ic_launcher_monochrome),
             contentDescription = stringResource(RPlaylist.string.description_image_cover_art),
             contentScale = ContentScale.Crop,
             colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer),
@@ -125,7 +122,7 @@ fun FullScreenPlayerCoverArt(
 fun FullScreenPlayerTrackInfo(
     track: TrackEntity,
     isPlaying: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val marqueeIterations = if (isPlaying) Int.MAX_VALUE else 0
 
@@ -137,7 +134,7 @@ fun FullScreenPlayerTrackInfo(
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.basicMarquee(iterations = marqueeIterations)
+            modifier = Modifier.basicMarquee(iterations = marqueeIterations),
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -146,25 +143,24 @@ fun FullScreenPlayerTrackInfo(
             text = track.game,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.basicMarquee(iterations = marqueeIterations)
+            modifier = Modifier.basicMarquee(iterations = marqueeIterations),
         )
 
-        if (track.comp.isNotEmpty()) {
-            val creditText = buildString {
-                append(
-                    stringResource(
-                        RPlaylist.string.playlist_fullscreen_player_composed_by,
-                        track.comp
-                    )
-                )
-                if (track.arr != null) {
-                    append(" ")
-                    append(
-                        stringResource(
-                            RPlaylist.string.playlist_fullscreen_player_arranged_by,
-                            track.arr!!
-                        )
-                    )
+        val composer = track.comp.trim()
+        val arranger = track.arr?.trim().orEmpty()
+        if (composer.isNotEmpty() || arranger.isNotEmpty()) {
+            val creditText = when {
+                composer.isNotEmpty() && arranger.isNotEmpty() -> {
+                    "${stringResource(RPlaylist.string.playlist_fullscreen_player_composed_by, composer)} " +
+                        stringResource(RPlaylist.string.playlist_fullscreen_player_arranged_by, arranger)
+                }
+                composer.isNotEmpty() -> {
+                    stringResource(RPlaylist.string.playlist_fullscreen_player_composed_by, composer)
+                }
+                else -> {
+                    stringResource(RPlaylist.string.playlist_fullscreen_player_arranged_by, arranger)
+                        .removePrefix("•")
+                        .trimStart()
                 }
             }
 
@@ -175,7 +171,7 @@ fun FullScreenPlayerTrackInfo(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -187,12 +183,17 @@ fun FullScreenPlayerSeekBar(
     bufferedPositionMs: () -> Long,
     durationMs: () -> Long,
     onSeek: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         var dragPosition by remember { mutableStateOf<Long?>(null) }
-        val displayPosition = dragPosition ?: currentPositionMs()
-        val currentDurationMs = durationMs()
+        val currentDurationMs = durationMs().coerceAtLeast(0L)
+        val rawDisplayPosition = (dragPosition ?: currentPositionMs()).coerceAtLeast(0L)
+        val displayPosition = if (currentDurationMs > 0L) {
+            rawDisplayPosition.coerceIn(0L, currentDurationMs)
+        } else {
+            rawDisplayPosition
+        }
 
         val endRange = if (currentDurationMs > 0L) currentDurationMs.toFloat() else 1f
         val sliderValue = if (currentDurationMs > 0L) {
@@ -203,17 +204,26 @@ fun FullScreenPlayerSeekBar(
         val sliderState = remember(currentDurationMs) {
             SliderState(
                 value = sliderValue,
-                trackRange = 0f..endRange
+                trackRange = 0f..endRange,
             )
         }
         sliderState.value = sliderValue
 
         Slider(
             state = sliderState,
-            onValueChange = { dragPosition = it.toLong() },
+            onValueChange = { value ->
+                dragPosition = if (currentDurationMs > 0L) {
+                    value.toLong().coerceIn(0L, currentDurationMs)
+                } else {
+                    0L
+                }
+            },
             onValueChangeFinished = {
-                dragPosition?.let { onSeek(it) }
+                val target = dragPosition
                 dragPosition = null
+                if (target != null && currentDurationMs > 0L) {
+                    onSeek(target.coerceIn(0L, currentDurationMs))
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -222,7 +232,7 @@ fun FullScreenPlayerSeekBar(
                 Spacer(
                     modifier = Modifier
                         .size(16.dp)
-                        .background(MaterialTheme.colorScheme.primary, CircleShape)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
                 )
             },
             track = { _ ->
@@ -230,18 +240,28 @@ fun FullScreenPlayerSeekBar(
                     activeFraction = {
                         val duration = durationMs()
                         val position = dragPosition ?: currentPositionMs()
-                        if (duration > 0L) position.toFloat() / duration.toFloat() else 0f
+                        if (duration > 0L) {
+                            (position.coerceIn(0L, duration).toFloat() / duration.toFloat())
+                                .coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
                     },
                     bufferedFraction = {
                         val duration = durationMs()
-                        if (duration > 0L) bufferedPositionMs().toFloat() / duration.toFloat() else 0f
+                        if (duration > 0L) {
+                            (bufferedPositionMs().coerceIn(0L, duration).toFloat() / duration.toFloat())
+                                .coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
                     },
                 )
-            }
+            },
         )
 
-        val displaySeconds = displayPosition.coerceAtLeast(0L) / 1000L
-        val totalSeconds = currentDurationMs.coerceAtLeast(0L) / 1000L
+        val displaySeconds = displayPosition / 1000L
+        val totalSeconds = currentDurationMs / 1000L
         val elapsedText = remember(displaySeconds) { formatDurationSeconds(displaySeconds) }
         val durationText = remember(totalSeconds) { formatDurationSeconds(totalSeconds) }
 
@@ -249,17 +269,17 @@ fun FullScreenPlayerSeekBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
                 text = elapsedText,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = durationText,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -272,58 +292,58 @@ fun FullScreenPlayerControls(
     onPreviousClick: () -> Unit,
     onNextClick: () -> Unit,
     modifier: Modifier = Modifier,
-    useLandscapeLayout: Boolean = false
+    useLandscapeLayout: Boolean = false,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .testTag("full_player_controls"),
         horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
             onClick = onPreviousClick,
-            modifier = Modifier.size(if(useLandscapeLayout) 48.dp else 64.dp)
+            modifier = Modifier.size(if (useLandscapeLayout) 48.dp else 64.dp),
         ) {
             Icon(
                 imageVector = Icons.Default.SkipPrevious,
                 contentDescription = stringResource(RPlaylist.string.description_icon_skip_previous),
-                modifier = Modifier.size(if(useLandscapeLayout) 24.dp else 32.dp),
-                tint = MaterialTheme.colorScheme.primary
+                modifier = Modifier.size(if (useLandscapeLayout) 24.dp else 32.dp),
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
 
         FilledIconButton(
             onClick = onPlayPauseClick,
             modifier = Modifier
-                .size(if(useLandscapeLayout) 64.dp else 80.dp)
+                .size(if (useLandscapeLayout) 64.dp else 80.dp)
                 .testTag("full_player_playpause"),
             shape = CircleShape,
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-            )
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
         ) {
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription =
-                    if (isPlaying)
-                        stringResource(RPlaylist.string.description_icon_pause)
-                    else
-                        stringResource(RPlaylist.string.description_icon_play),
-                modifier = Modifier.size(if(useLandscapeLayout) 32.dp else 40.dp)
+                contentDescription = if (isPlaying) {
+                    stringResource(RPlaylist.string.description_icon_pause)
+                } else {
+                    stringResource(RPlaylist.string.description_icon_play)
+                },
+                modifier = Modifier.size(if (useLandscapeLayout) 32.dp else 40.dp),
             )
         }
 
         IconButton(
             onClick = onNextClick,
-            modifier = Modifier.size(if(useLandscapeLayout) 48.dp else 64.dp)
+            modifier = Modifier.size(if (useLandscapeLayout) 48.dp else 64.dp),
         ) {
             Icon(
                 imageVector = Icons.Default.SkipNext,
                 contentDescription = stringResource(RPlaylist.string.description_icon_skip_next),
-                modifier = Modifier.size(if(useLandscapeLayout) 24.dp else 32.dp),
-                tint = MaterialTheme.colorScheme.primary
+                modifier = Modifier.size(if (useLandscapeLayout) 24.dp else 32.dp),
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
     }

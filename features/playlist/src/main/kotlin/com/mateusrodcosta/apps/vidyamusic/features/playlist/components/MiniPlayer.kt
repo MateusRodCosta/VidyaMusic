@@ -1,6 +1,7 @@
 package com.mateusrodcosta.apps.vidyamusic.features.playlist.components
 
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -43,24 +44,29 @@ fun MiniPlayer(
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onSeek: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    onExpandClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    isBuffering: Boolean = false,
 ) {
+    val showPauseAction = isPlaying || isBuffering
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .testTag("miniplayer"),
-        ) {
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp)
+                .clickable(onClick = onExpandClick)
                 .padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
-                .testTag("miniplayer_content")
+                .testTag("miniplayer_content"),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
             ) {
                 val marqueeIterations = if (isPlaying) Int.MAX_VALUE else 0
                 Text(
@@ -69,37 +75,38 @@ fun MiniPlayer(
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    maxLines = 1,
                 )
                 Text(
                     modifier = Modifier.basicMarquee(iterations = marqueeIterations),
                     text = track.game,
                     style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1
+                    maxLines = 1,
                 )
             }
 
             IconButton(
                 onClick = onPlayPauseClick,
-                modifier = Modifier.testTag("miniplayer_playpause")
+                modifier = Modifier.testTag("miniplayer_playpause"),
             ) {
                 Icon(
-                    imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (isPlaying)
+                    imageVector = if (showPauseAction) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    contentDescription = if (showPauseAction) {
                         stringResource(RPlaylist.string.description_icon_pause)
-                    else
-                        stringResource(RPlaylist.string.description_icon_play),
-                    tint = MaterialTheme.colorScheme.primary
+                    } else {
+                        stringResource(RPlaylist.string.description_icon_play)
+                    },
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
             IconButton(
                 onClick = onNextClick,
-                modifier = Modifier.testTag("miniplayer_next")
+                modifier = Modifier.testTag("miniplayer_next"),
             ) {
                 Icon(
                     imageVector = Icons.Default.SkipNext,
                     contentDescription = stringResource(RPlaylist.string.description_icon_skip_next),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
         }
@@ -109,7 +116,7 @@ fun MiniPlayer(
             bufferedPositionMs = bufferedPositionMs,
             durationMs = durationMs,
             onSeek = onSeek,
-            modifier = Modifier.align(Alignment.TopCenter)
+            modifier = Modifier.align(Alignment.TopCenter),
         )
     }
 }
@@ -122,53 +129,76 @@ fun MiniPlayerProgressBar(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currentDurationMs = durationMs()
     var dragProgress by remember { mutableStateOf<Float?>(null) }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(32.dp)
+            .height(12.dp)
             .padding(horizontal = 12.dp)
-            .pointerInput(currentDurationMs) {
+            .pointerInput(Unit) {
                 detectTapGestures(
                     onPress = { offset ->
+                        val duration = durationMs()
+                        if (duration <= 0L || size.width <= 0) return@detectTapGestures
+
                         val percent = (offset.x / size.width).coerceIn(0f, 1f)
                         dragProgress = percent
 
-                        tryAwaitRelease()
-
-                        onSeek((percent * currentDurationMs).toLong())
-                        dragProgress = null
-                    }
+                        try {
+                            if (tryAwaitRelease()) {
+                                onSeek((percent * duration).toLong().coerceIn(0L, duration))
+                            }
+                        } finally {
+                            dragProgress = null
+                        }
+                    },
                 )
             }
-            .pointerInput(currentDurationMs) {
+            .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
-                        dragProgress = (offset.x / size.width).coerceIn(0f, 1f)
+                        if (durationMs() > 0L && size.width > 0) {
+                            dragProgress = (offset.x / size.width).coerceIn(0f, 1f)
+                        }
                     },
                     onDragEnd = {
-                        dragProgress?.let { onSeek((it * currentDurationMs).toLong()) }
+                        val duration = durationMs()
+                        val progress = dragProgress
                         dragProgress = null
+                        if (progress != null && duration > 0L) {
+                            onSeek((progress * duration).toLong().coerceIn(0L, duration))
+                        }
                     },
                     onDragCancel = { dragProgress = null },
                 ) { change, _ ->
-                    dragProgress = (change.position.x / size.width).coerceIn(0f, 1f)
+                    if (durationMs() > 0L && size.width > 0) {
+                        change.consume()
+                        dragProgress = (change.position.x / size.width).coerceIn(0f, 1f)
+                    }
                 }
             },
         contentAlignment = Alignment.TopStart,
     ) {
         PlayerProgressTrack(
             activeFraction = {
-                dragProgress ?: run {
+                (dragProgress ?: run {
                     val duration = durationMs()
-                    if (duration > 0L) currentPositionMs().toFloat() / duration.toFloat() else 0f
-                }
+                    if (duration > 0L) {
+                        currentPositionMs().coerceIn(0L, duration).toFloat() / duration.toFloat()
+                    } else {
+                        0f
+                    }
+                }).coerceIn(0f, 1f)
             },
             bufferedFraction = {
                 val duration = durationMs()
-                if (duration > 0L) bufferedPositionMs().toFloat() / duration.toFloat() else 0f
+                if (duration > 0L) {
+                    (bufferedPositionMs().coerceIn(0L, duration).toFloat() / duration.toFloat())
+                        .coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
             },
         )
     }

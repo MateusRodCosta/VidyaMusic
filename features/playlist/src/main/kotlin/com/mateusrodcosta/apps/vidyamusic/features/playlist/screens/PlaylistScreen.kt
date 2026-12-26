@@ -1,5 +1,6 @@
 package com.mateusrodcosta.apps.vidyamusic.features.playlist.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +37,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -84,6 +87,7 @@ import com.mateusrodcosta.apps.vidyamusic.features.shared.R as RShared
 fun PlaylistScreen(
     viewModel: PlaylistViewModel,
     onSettingsClick: () -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
     val useLandscapeLayout = shouldShowLandscape(windowSizeClass)
@@ -103,7 +107,9 @@ fun PlaylistScreen(
 
     val usePrimaryOnRoster by viewModel.usePrimaryOnRoster.collectAsStateWithLifecycle(initialValue = false)
 
-    val bottomSheetScaffoldState = rememberBottomSheetScaffoldState()
+    val bottomSheetScaffoldState = rememberBottomSheetScaffoldState(
+        snackbarHostState = snackbarHostState,
+    )
     val playlistSheetState = rememberModalBottomSheetState(
         skipPartiallyExpanded = true
     )
@@ -197,6 +203,15 @@ fun PlaylistScreen(
         }
     }
 
+    val isSheetExpanded =
+        sheetState.currentValue == SheetValue.Expanded ||
+            sheetState.targetValue == SheetValue.Expanded
+    BackHandler(enabled = currentTrack != null && isSheetExpanded) {
+        coroutineScope.launch {
+            sheetState.partialExpand()
+        }
+    }
+
     BottomSheetScaffold(
         sheetContent = {
             Box(
@@ -212,7 +227,6 @@ fun PlaylistScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .navigationBarsPadding()
                                 .graphicsLayer {
                                     val fraction = calculateExpansionFraction(
                                         sheetState = sheetState,
@@ -263,12 +277,18 @@ fun PlaylistScreen(
                             MiniPlayer(
                                 track = activeTrack,
                                 isPlaying = playerState == PlayerState.PLAYING,
+                                isBuffering = playerState == PlayerState.BUFFERING,
                                 currentPositionMs = { currentPositionState.value },
                                 bufferedPositionMs = { bufferedPositionState.value },
                                 durationMs = { durationState.value },
                                 onPlayPauseClick = { viewModel.togglePlayPause() },
                                 onNextClick = { viewModel.skipToNext() },
                                 onSeek = { position -> viewModel.seekTo(position) },
+                                onExpandClick = {
+                                    coroutineScope.launch {
+                                        sheetState.expand()
+                                    }
+                                },
                             )
                         }
                     }
@@ -280,6 +300,15 @@ fun PlaylistScreen(
         sheetDragHandle = null,
         sheetContainerColor = MaterialTheme.colorScheme.surfaceVariant,
         sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        sheetSwipeEnabled = currentTrack != null,
+        snackbarHost = { hostState ->
+            val needsNavBarPadding =
+                currentTrack == null || sheetState.currentValue != SheetValue.PartiallyExpanded
+            SnackbarHost(
+                hostState = hostState,
+                modifier = if (needsNavBarPadding) Modifier.navigationBarsPadding() else Modifier,
+            )
+        },
         topBar = {
             TopAppBar(
                 title =
@@ -469,7 +498,13 @@ fun PlaylistScreen(
     }
 
     LaunchedEffect(currentTrack) {
-        if (currentTrack != null && tracks.isNotEmpty()) {
+        if (currentTrack == null) {
+            if (sheetState.currentValue == SheetValue.Expanded ||
+                sheetState.targetValue == SheetValue.Expanded
+            ) {
+                sheetState.partialExpand()
+            }
+        } else if (tracks.isNotEmpty()) {
             val index = tracks.indexOfFirst { it.id == currentTrack?.id }
 
             if (index >= 0) {
