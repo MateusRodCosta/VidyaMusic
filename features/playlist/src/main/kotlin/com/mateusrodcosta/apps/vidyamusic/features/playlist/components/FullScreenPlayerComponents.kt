@@ -23,13 +23,13 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -192,10 +192,18 @@ fun FullScreenPlayerSeekBar(
         var dragPosition by remember { mutableStateOf<Long?>(null) }
         val displayPosition = dragPosition ?: currentPositionMs
 
-        @OptIn(ExperimentalMaterial3Api::class)
+        val sliderValue = if (durationMs > 0) displayPosition.toFloat() else 0f
+        val trackRange = 0f..(if (durationMs > 0) durationMs.toFloat() else 1f)
+        val sliderState = remember(trackRange) {
+            SliderState(
+                value = sliderValue,
+                trackRange = trackRange
+            )
+        }
+        sliderState.value = sliderValue
+
         Slider(
-            value = if (durationMs > 0) displayPosition.toFloat() else 0f,
-            valueRange = 0f..(if (durationMs > 0) durationMs.toFloat() else 1f),
+            state = sliderState,
             onValueChange = { dragPosition = it.toLong() },
             onValueChangeFinished = {
                 dragPosition?.let { onSeek(it) }
@@ -210,7 +218,7 @@ fun FullScreenPlayerSeekBar(
                         .background(MaterialTheme.colorScheme.primary)
                 )
             },
-            track = { sliderState ->
+            track = { _ ->
                 val fraction =
                     if (durationMs > 0) displayPosition.toFloat() / durationMs.toFloat() else 0f
                 val bufferedFraction =
