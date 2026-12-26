@@ -38,6 +38,7 @@ kotlin {
 dependencies {
     api(libs.kotlinx.coroutines.core)
 
+    implementation(libs.androidx.lifecycle.runtime.compose)
     api(libs.androidx.lifecycle.viewmodel)
     api(libs.androidx.window.core)
 

@@ -4,12 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -126,8 +124,11 @@ fun FullScreenPlayerCoverArt(
 @Composable
 fun FullScreenPlayerTrackInfo(
     track: TrackEntity,
+    isPlaying: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val marqueeIterations = if (isPlaying) Int.MAX_VALUE else 0
+
     Column(
         modifier = modifier.fillMaxWidth(),
     ) {
@@ -136,7 +137,7 @@ fun FullScreenPlayerTrackInfo(
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.basicMarquee()
+            modifier = Modifier.basicMarquee(iterations = marqueeIterations)
         )
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -145,7 +146,7 @@ fun FullScreenPlayerTrackInfo(
             text = track.game,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.basicMarquee()
+            modifier = Modifier.basicMarquee(iterations = marqueeIterations)
         )
 
         if (track.comp.isNotEmpty()) {
@@ -182,22 +183,27 @@ fun FullScreenPlayerTrackInfo(
 
 @Composable
 fun FullScreenPlayerSeekBar(
-    currentPositionMs: Long,
-    bufferedPositionMs: Long,
-    durationMs: Long,
+    currentPositionMs: () -> Long,
+    bufferedPositionMs: () -> Long,
+    durationMs: () -> Long,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         var dragPosition by remember { mutableStateOf<Long?>(null) }
-        val displayPosition = dragPosition ?: currentPositionMs
+        val displayPosition = dragPosition ?: currentPositionMs()
+        val currentDurationMs = durationMs()
 
-        val sliderValue = if (durationMs > 0) displayPosition.toFloat() else 0f
-        val trackRange = 0f..(if (durationMs > 0) durationMs.toFloat() else 1f)
-        val sliderState = remember(trackRange) {
+        val endRange = if (currentDurationMs > 0L) currentDurationMs.toFloat() else 1f
+        val sliderValue = if (currentDurationMs > 0L) {
+            displayPosition.toFloat().coerceIn(0f, endRange)
+        } else {
+            0f
+        }
+        val sliderState = remember(currentDurationMs) {
             SliderState(
                 value = sliderValue,
-                trackRange = trackRange
+                trackRange = 0f..endRange
             )
         }
         sliderState.value = sliderValue
@@ -209,49 +215,35 @@ fun FullScreenPlayerSeekBar(
                 dragPosition?.let { onSeek(it) }
                 dragPosition = null
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("full_player_seekbar"),
             thumb = {
-                Box(
+                Spacer(
                     modifier = Modifier
                         .size(16.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape)
                 )
             },
             track = { _ ->
-                val fraction =
-                    if (durationMs > 0) displayPosition.toFloat() / durationMs.toFloat() else 0f
-                val bufferedFraction =
-                    if (durationMs > 0) bufferedPositionMs.toFloat() / durationMs.toFloat() else 0f
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction = bufferedFraction)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction = fraction)
-                            .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                }
+                PlayerProgressTrack(
+                    activeFraction = {
+                        val duration = durationMs()
+                        val position = dragPosition ?: currentPositionMs()
+                        if (duration > 0L) position.toFloat() / duration.toFloat() else 0f
+                    },
+                    bufferedFraction = {
+                        val duration = durationMs()
+                        if (duration > 0L) bufferedPositionMs().toFloat() / duration.toFloat() else 0f
+                    },
+                )
             }
         )
+
+        val displaySeconds = displayPosition.coerceAtLeast(0L) / 1000L
+        val totalSeconds = currentDurationMs.coerceAtLeast(0L) / 1000L
+        val elapsedText = remember(displaySeconds) { formatDurationSeconds(displaySeconds) }
+        val durationText = remember(totalSeconds) { formatDurationSeconds(totalSeconds) }
 
         Row(
             modifier = Modifier
@@ -260,12 +252,12 @@ fun FullScreenPlayerSeekBar(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = formatDuration(displayPosition),
+                text = elapsedText,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = formatDuration(durationMs),
+                text = durationText,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -337,8 +329,7 @@ fun FullScreenPlayerControls(
     }
 }
 
-fun formatDuration(durationMs: Long): String {
-    val totalSeconds = durationMs / 1000
+private fun formatDurationSeconds(totalSeconds: Long): String {
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return String.format("%d:%02d", minutes, seconds)

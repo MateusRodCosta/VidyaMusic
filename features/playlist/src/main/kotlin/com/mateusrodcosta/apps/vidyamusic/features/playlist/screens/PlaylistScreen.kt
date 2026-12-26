@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +45,7 @@ import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,11 +54,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import com.mateusrodcosta.apps.vidyamusic.domain.player.PlayerState
 import com.mateusrodcosta.apps.vidyamusic.features.playlist.PlaylistViewModel
@@ -87,16 +92,16 @@ fun PlaylistScreen(
 
     val coroutineScope = rememberCoroutineScope()
 
-    val state by viewModel.uiState.collectAsState()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showPlaylistSelector by remember { mutableStateOf(false) }
 
-    val currentTrack by viewModel.currentTrack.collectAsState()
-    val playerState by viewModel.playerState.collectAsState()
-    val currentPositionMs by viewModel.currentPositionMs.collectAsState()
-    val bufferedPositionMs by viewModel.bufferedPositionMs.collectAsState()
-    val durationMs by viewModel.durationMs.collectAsState()
+    val currentTrack by viewModel.currentTrack.collectAsStateWithLifecycle()
+    val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val currentPositionState = viewModel.currentPositionMs.collectAsStateWithLifecycle()
+    val bufferedPositionState = viewModel.bufferedPositionMs.collectAsStateWithLifecycle()
+    val durationState = viewModel.durationMs.collectAsStateWithLifecycle()
 
-    val usePrimaryOnRoster by viewModel.usePrimaryOnRoster.collectAsState(initial = false)
+    val usePrimaryOnRoster by viewModel.usePrimaryOnRoster.collectAsStateWithLifecycle(initialValue = false)
 
     val bottomSheetScaffoldState = rememberBottomSheetScaffoldState()
     val playlistSheetState = rememberModalBottomSheetState(
@@ -170,60 +175,100 @@ fun PlaylistScreen(
         labels
     }
 
+    val sheetState = bottomSheetScaffoldState.bottomSheetState
+    val peekHeightPx = with(LocalDensity.current) { peekHeight.toPx() }
+    val sheetHeightHolder = remember { FloatHolder() }
+    val showFullPlayer by remember(sheetState, peekHeightPx) {
+        computedStateOf {
+            calculateExpansionFraction(
+                sheetState = sheetState,
+                sheetHeightPx = sheetHeightHolder.value,
+                peekHeightPx = peekHeightPx,
+            ) > 0.01f
+        }
+    }
+    val showMiniPlayer by remember(sheetState, peekHeightPx) {
+        computedStateOf {
+            calculateExpansionFraction(
+                sheetState = sheetState,
+                sheetHeightPx = sheetHeightHolder.value,
+                peekHeightPx = peekHeightPx,
+            ) < 0.25f
+        }
+    }
+
     BottomSheetScaffold(
         sheetContent = {
-            val isExpanded =
-                bottomSheetScaffoldState.bottomSheetState.targetValue == SheetValue.Expanded
-
-            Column(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
+                    .fillMaxSize()
+                    .onSizeChanged { size ->
+                        sheetHeightHolder.value = size.height.toFloat()
+                    },
             ) {
-                if (currentTrack != null) {
-                    if (isExpanded) {
+                val activeTrack = currentTrack
+                if (activeTrack != null) {
+                    if (showFullPlayer) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .navigationBarsPadding()
+                                .graphicsLayer {
+                                    val fraction = calculateExpansionFraction(
+                                        sheetState = sheetState,
+                                        sheetHeightPx = sheetHeightHolder.value,
+                                        peekHeightPx = peekHeight.toPx(),
+                                    )
+                                    alpha = ((fraction - 0.15f) / 0.85f).coerceIn(0f, 1f)
+                                },
                         ) {
                             FullScreenPlayer(
-                                track = currentTrack!!,
+                                track = activeTrack,
                                 playlistName = state.selectedPlaylist?.name ?: "Unknown",
                                 state = playerState,
-                                currentPositionMs = currentPositionMs,
-                                bufferedPositionMs = bufferedPositionMs,
-                                durationMs = durationMs,
+                                currentPositionMs = { currentPositionState.value },
+                                bufferedPositionMs = { bufferedPositionState.value },
+                                durationMs = { durationState.value },
                                 onSeek = { position -> viewModel.seekTo(position) },
                                 onPlayPauseClick = { viewModel.togglePlayPause() },
                                 onNextClick = { viewModel.skipToNext() },
                                 onPreviousClick = { viewModel.skipToPrevious() },
                                 onCollapseClick = {
                                     coroutineScope.launch {
-                                        bottomSheetScaffoldState.bottomSheetState.partialExpand()
+                                        sheetState.partialExpand()
                                     }
                                 },
                                 statusBarPaddings = statusBarsPaddings,
                                 navigationBarPaddings = navigationBarPaddings,
-                                useLandscapeLayout = useLandscapeLayout
+                                useLandscapeLayout = useLandscapeLayout,
                             )
                         }
-                    } else {
+                    }
+
+                    if (showMiniPlayer) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(peekHeight)
                                 .padding(bottom = navBarBottomPadding)
+                                .graphicsLayer {
+                                    val fraction = calculateExpansionFraction(
+                                        sheetState = sheetState,
+                                        sheetHeightPx = sheetHeightHolder.value,
+                                        peekHeightPx = peekHeight.toPx(),
+                                    )
+                                    alpha = ((0.25f - fraction) / 0.25f).coerceIn(0f, 1f)
+                                },
                         ) {
                             MiniPlayer(
-                                track = currentTrack!!,
+                                track = activeTrack,
                                 isPlaying = playerState == PlayerState.PLAYING,
-                                currentPositionMs = currentPositionMs,
-                                bufferedPositionMs = bufferedPositionMs,
-                                durationMs = durationMs,
+                                currentPositionMs = { currentPositionState.value },
+                                bufferedPositionMs = { bufferedPositionState.value },
+                                durationMs = { durationState.value },
                                 onPlayPauseClick = { viewModel.togglePlayPause() },
                                 onNextClick = { viewModel.skipToNext() },
-                                onSeek = { position -> viewModel.seekTo(position) }
+                                onSeek = { position -> viewModel.seekTo(position) },
                             )
                         }
                     }
@@ -331,7 +376,11 @@ fun PlaylistScreen(
                                 .fillMaxSize()
                                 .testTag("roster")
                         ) {
-                            itemsIndexed(tracks) { index, track ->
+                            itemsIndexed(
+                                items = tracks,
+                                key = { _, track -> track.id },
+                                contentType = { _, _ -> "track" },
+                            ) { index, track ->
                                 val isThisTrackPlaying =
                                     currentTrack?.id == track.id && playerState == PlayerState.PLAYING
 
@@ -395,7 +444,11 @@ fun PlaylistScreen(
                             .fillMaxWidth()
                             .navigationBarsPadding()
                     ) {
-                        items(state.availablePlaylists) { config ->
+                        items(
+                            items = state.availablePlaylists,
+                            key = { config -> config.id },
+                            contentType = { "playlist_config" },
+                        ) { config ->
                             val isSelected = config.id == state.selectedPlaylist?.id
 
                             PlaylistSelectorItem(
@@ -424,4 +477,32 @@ fun PlaylistScreen(
             }
         }
     }
+}
+
+private class FloatHolder(var value: Float = 0f)
+
+@OptIn(ExperimentalMaterial3Api::class)
+private fun calculateExpansionFraction(
+    sheetState: SheetState,
+    sheetHeightPx: Float,
+    peekHeightPx: Float,
+): Float {
+    val offset = try {
+        sheetState.requireOffset()
+    } catch (_: IllegalStateException) {
+        Float.NaN
+    }
+    val fallback = if (
+        sheetState.currentValue == SheetValue.Expanded ||
+        sheetState.targetValue == SheetValue.Expanded
+    ) {
+        1f
+    } else {
+        0f
+    }
+    if (offset.isNaN() || sheetHeightPx <= peekHeightPx || sheetHeightPx <= 0f) {
+        return fallback
+    }
+    val range = sheetHeightPx - peekHeightPx
+    return (1f - (offset / range)).coerceIn(0f, 1f)
 }

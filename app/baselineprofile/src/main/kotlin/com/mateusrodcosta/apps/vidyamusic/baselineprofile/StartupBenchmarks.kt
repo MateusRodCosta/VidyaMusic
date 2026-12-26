@@ -79,8 +79,8 @@ class StartupBenchmarks {
                 interactWithMiniplayerJourney()
                 // 5. Expand miniplayer to full player
                 miniToFullPlayerJourney()
-                // 6. Interact with full player (BUGGY)
-                // interactWithFullPlayerJourney()
+                // 6. Interact with full player
+                interactWithFullPlayerJourney()
                 // 7. Collapse full player
                 collapseFullPlayerJourney()
 
@@ -162,20 +162,31 @@ class StartupBenchmarks {
     }
 
     fun MacrobenchmarkScope.miniToFullPlayerJourney() {
-        val miniplayer = device.findObject(By.res("miniplayer"))
-        val miniplayerContent = miniplayer.findObject(By.res("miniplayer_content"))
+        val miniplayerContent = device.wait(Until.findObject(By.res("miniplayer_content")), 5_000)
+            ?: error("miniplayer_content not found")
 
         miniplayerContent.swipe(Direction.UP, 1.0f)
-        device.wait(Until.hasObject(By.res("full_player")), 5_000)
+        device.wait(Until.gone(By.res("miniplayer")), 5_000)
+        device.wait(Until.hasObject(By.res("full_player_playpause")), 5_000)
+        device.waitForIdle()
     }
 
-    /*
     fun MacrobenchmarkScope.interactWithFullPlayerJourney() {
-        device.wait(Until.hasObject(By.res("full_player")), 5_000)
-        val fullPlayer = device.findObject(By.res("full_player"))
-        val fullPlayerControls = fullPlayer.findObject(By.res("full_player_controls"))
+        device.wait(Until.hasObject(By.res("full_player_playpause")), 5_000)
+        device.waitForIdle()
 
-        val playPauseButton = fullPlayerControls.findObject(By.res("full_player_playpause"))
+        device.findObject(By.res("full_player_seekbar"))?.click()
+        device.waitForIdle()
+
+        val playPauseButton = device.wait(Until.findObject(By.res("full_player_playpause")), 5_000)
+            ?: error("full_player_playpause not found")
+
+        playPauseButton.click()
+        try {
+            Thread.sleep(2000)
+        } catch (e: InterruptedException) {
+            e.printStackTrace()
+        }
 
         playPauseButton.click()
         try {
@@ -184,22 +195,14 @@ class StartupBenchmarks {
             e.printStackTrace()
         }
     }
-     */
 
     fun MacrobenchmarkScope.collapseFullPlayerJourney() {
-        device.wait(Until.hasObject(By.res("full_player")), 5_000)
-        val fullPlayer = device.findObject(By.res("full_player"))
-        val fullPlayerHeader = fullPlayer.findObject(By.res("full_player_header"))
-
-        val collapseButton = fullPlayerHeader.findObject(By.res("full_player_collapse"))
+        val collapseButton = device.wait(Until.findObject(By.res("full_player_collapse")), 5_000)
+            ?: error("full_player_collapse not found")
 
         collapseButton.click()
-        try {
-            Thread.sleep(2000)
-        } catch (e: InterruptedException) {
-            e.printStackTrace()
-        }
-
         device.wait(Until.gone(By.res("full_player")), 5_000)
+        device.wait(Until.hasObject(By.res("miniplayer")), 5_000)
+        device.waitForIdle()
     }
 }

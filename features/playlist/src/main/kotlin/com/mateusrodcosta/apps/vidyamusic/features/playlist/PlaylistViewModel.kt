@@ -83,7 +83,11 @@ class PlaylistViewModel(
                     0
                 }
 
-                audioController.startPlaylist(tracksToPlay, startIndex)
+                audioController.startPlaylist(
+                    tracks = tracksToPlay,
+                    startIndex = startIndex,
+                    playlistId = playlist.id,
+                )
             }
         }.onFailure { error ->
             _uiState.update {
@@ -107,8 +111,16 @@ class PlaylistViewModel(
     }
 
     fun playTrack(trackIndex: Int) {
-        val currentPlaylist = _uiState.value.selectedPlaylist?.tracks ?: return
-        audioController.startPlaylist(currentPlaylist, trackIndex)
+        val playlist = _uiState.value.selectedPlaylist ?: return
+        val track = playlist.tracks.getOrNull(trackIndex) ?: return
+
+        if (!audioController.playTrack(playlist.id, track.id)) {
+            audioController.startPlaylist(
+                tracks = playlist.tracks,
+                startIndex = trackIndex,
+                playlistId = playlist.id,
+            )
+        }
     }
 
     fun togglePlayPause() {

@@ -12,7 +12,13 @@ interface AudioController {
     val durationMs: StateFlow<Long>
     val bufferedPositionMs: StateFlow<Long>
 
-    fun startPlaylist(tracks: List<TrackEntity>, startIndex: Int = 0)
+    fun startPlaylist(
+        tracks: List<TrackEntity>,
+        startIndex: Int = 0,
+        playlistId: String? = null,
+    )
+
+    fun playTrack(playlistId: String, trackId: Int): Boolean
 
     fun play()
     fun pause()

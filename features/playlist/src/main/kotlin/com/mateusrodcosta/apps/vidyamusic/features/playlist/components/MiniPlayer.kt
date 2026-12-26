@@ -1,9 +1,5 @@
 package com.mateusrodcosta.apps.vidyamusic.features.playlist.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -11,11 +7,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -31,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -44,9 +37,9 @@ import com.mateusrodcosta.apps.vidyamusic.features.playlist.R as RPlaylist
 fun MiniPlayer(
     track: TrackEntity,
     isPlaying: Boolean,
-    currentPositionMs: Long,
-    bufferedPositionMs: Long,
-    durationMs: Long,
+    currentPositionMs: () -> Long,
+    bufferedPositionMs: () -> Long,
+    durationMs: () -> Long,
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -69,8 +62,9 @@ fun MiniPlayer(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center
             ) {
+                val marqueeIterations = if (isPlaying) Int.MAX_VALUE else 0
                 Text(
-                    modifier = Modifier.basicMarquee(),
+                    modifier = Modifier.basicMarquee(iterations = marqueeIterations),
                     text = track.title,
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodyLarge,
@@ -78,7 +72,7 @@ fun MiniPlayer(
                     maxLines = 1
                 )
                 Text(
-                    modifier = Modifier.basicMarquee(),
+                    modifier = Modifier.basicMarquee(iterations = marqueeIterations),
                     text = track.game,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1
@@ -122,34 +116,21 @@ fun MiniPlayer(
 
 @Composable
 fun MiniPlayerProgressBar(
-    currentPositionMs: Long,
-    bufferedPositionMs: Long,
-    durationMs: Long,
+    currentPositionMs: () -> Long,
+    bufferedPositionMs: () -> Long,
+    durationMs: () -> Long,
     onSeek: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
+    val currentDurationMs = durationMs()
     var dragProgress by remember { mutableStateOf<Float?>(null) }
-    val progress = dragProgress
-        ?: if (durationMs > 0) currentPositionMs.toFloat() / durationMs.toFloat() else 0f
-    val bufferedProgress =
-        if (durationMs > 0) bufferedPositionMs.toFloat() / durationMs.toFloat() else 0f
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        label = "MiniPlayerProgress",
-        animationSpec = if (dragProgress != null) snap() else spring()
-    )
-    val animatedBufferedProgress by animateFloatAsState(
-        targetValue = bufferedProgress,
-        label = "MiniPlayerBufferedProgress"
-    )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(32.dp)
             .padding(horizontal = 12.dp)
-            .pointerInput(durationMs) {
+            .pointerInput(currentDurationMs) {
                 detectTapGestures(
                     onPress = { offset ->
                         val percent = (offset.x / size.width).coerceIn(0f, 1f)
@@ -157,50 +138,38 @@ fun MiniPlayerProgressBar(
 
                         tryAwaitRelease()
 
-                        onSeek((percent * durationMs).toLong())
+                        onSeek((percent * currentDurationMs).toLong())
                         dragProgress = null
                     }
                 )
             }
-            .pointerInput(durationMs) {
+            .pointerInput(currentDurationMs) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         dragProgress = (offset.x / size.width).coerceIn(0f, 1f)
                     },
                     onDragEnd = {
-                        dragProgress?.let { onSeek((it * durationMs).toLong()) }
+                        dragProgress?.let { onSeek((it * currentDurationMs).toLong()) }
                         dragProgress = null
                     },
                     onDragCancel = { dragProgress = null },
-                    onHorizontalDrag = { change, _ ->
-                        dragProgress = (change.position.x / size.width).coerceIn(0f, 1f)
-                    }
-                )
+                ) { change, _ ->
+                    dragProgress = (change.position.x / size.width).coerceIn(0f, 1f)
+                }
             },
-        contentAlignment = Alignment.TopStart
+        contentAlignment = Alignment.TopStart,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction = animatedBufferedProgress)
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(fraction = animatedProgress)
-                    .fillMaxHeight()
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary)
-            )
-        }
+        PlayerProgressTrack(
+            activeFraction = {
+                dragProgress ?: run {
+                    val duration = durationMs()
+                    if (duration > 0L) currentPositionMs().toFloat() / duration.toFloat() else 0f
+                }
+            },
+            bufferedFraction = {
+                val duration = durationMs()
+                if (duration > 0L) bufferedPositionMs().toFloat() / duration.toFloat() else 0f
+            },
+        )
     }
 }

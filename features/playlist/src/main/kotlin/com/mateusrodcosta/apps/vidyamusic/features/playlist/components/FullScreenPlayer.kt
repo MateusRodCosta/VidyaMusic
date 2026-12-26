@@ -23,9 +23,9 @@ fun FullScreenPlayer(
     track: TrackEntity,
     playlistName: String,
     state: PlayerState,
-    currentPositionMs: Long,
-    bufferedPositionMs: Long,
-    durationMs: Long,
+    currentPositionMs: () -> Long,
+    bufferedPositionMs: () -> Long,
+    durationMs: () -> Long,
     onSeek: (Long) -> Unit,
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
@@ -79,7 +79,10 @@ fun FullScreenPlayer(
                 ) {
                     Spacer(modifier = Modifier.weight(1f))
 
-                    FullScreenPlayerTrackInfo(track)
+                    FullScreenPlayerTrackInfo(
+                        track = track,
+                        isPlaying = isPlaying,
+                    )
 
                     Spacer(modifier = Modifier.weight(1f))
 
@@ -111,7 +114,10 @@ fun FullScreenPlayer(
 
                 Spacer(modifier = Modifier.weight(1f))
 
-                FullScreenPlayerTrackInfo(track)
+                FullScreenPlayerTrackInfo(
+                    track = track,
+                    isPlaying = isPlaying,
+                )
 
                 Spacer(modifier = Modifier.weight(1f))
 
