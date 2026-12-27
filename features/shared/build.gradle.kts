@@ -35,6 +35,10 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.androidx.core.ktx)
+    }
+
     implementation(libs.kotlinx.coroutines.core)
 
     implementation(libs.androidx.core)
@@ -44,6 +48,7 @@ dependencies {
 
     api(platform(libs.androidx.compose.bom))
     api(libs.androidx.compose.foundation)
+    api(libs.androidx.compose.runtime)
     api(libs.androidx.compose.ui)
     api(libs.androidx.compose.material.icons.core)
     api(libs.androidx.compose.material.icons.extended)

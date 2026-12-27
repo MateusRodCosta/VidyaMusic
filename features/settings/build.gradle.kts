@@ -36,16 +36,24 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.androidx.core.ktx)
+    }
+
     api(libs.kotlinx.coroutines.core)
 
     api(libs.androidx.lifecycle.viewmodel)
+    api(libs.androidx.media3.session)
 
     api(platform(libs.koin.bom))
     api(libs.koin.core)
     api(libs.koin.core.viewmodel)
     api(libs.koin.annotations)
 
+    api(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.animation)
     api(libs.androidx.compose.foundation)
+    api(libs.androidx.compose.runtime)
     api(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.compose.material.icons.extended)
@@ -55,10 +63,6 @@ dependencies {
     implementation(libs.aboutlibraries.core)
     implementation(libs.aboutlibraries.compose.core)
     implementation(libs.aboutlibraries.compose.m3)
-
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
 
     api(project(":core"))
     api(project(":domain"))

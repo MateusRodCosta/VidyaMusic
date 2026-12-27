@@ -36,6 +36,10 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.androidx.core.ktx)
+    }
+
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.core)
     api(libs.kotlinx.serialization.json)
@@ -45,7 +49,6 @@ dependencies {
     api(libs.koin.annotations)
 
     implementation(libs.androidx.core)
-    implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.datastore.core)
     implementation(libs.androidx.datastore.preferences.core)
     implementation(libs.androidx.datastore.preferences)
@@ -61,6 +64,7 @@ dependencies {
     api(libs.androidx.media3.common)
     implementation(libs.androidx.media3.exoplayer)
     api(libs.androidx.media3.session)
+    implementation(libs.guava)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
