@@ -1,12 +1,9 @@
-import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
 plugins {
-    alias(libs.plugins.dependency.analysis)
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.koin.compiler)
+    id("vidyamusic.android.application")
+    id("vidyamusic.android.compose")
+    id("vidyamusic.koin")
     alias(libs.plugins.aboutLibraries.android)
     alias(libs.plugins.baselineprofile)
 }
@@ -19,11 +16,6 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.mateusrodcosta.apps.vidyamusic"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
-    }
 
     // Main portion of the version code, usually implies a versionName change
     val baseVersionCode = 23
@@ -39,7 +31,6 @@ android {
 
     defaultConfig {
         applicationId = "com.mateusrodcosta.apps.vidyamusic"
-        minSdk = 28
         //noinspection OldTargetApi
         targetSdk = 36
         versionCode = versionCodeVar
@@ -90,13 +81,6 @@ android {
         }
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-    buildFeatures {
-        compose = true
-    }
     androidResources {
         @Suppress("UnstableApiUsage")
         generateLocaleConfig = true
@@ -109,20 +93,9 @@ android {
     }
 }
 
-kotlin {
-    compilerOptions {
-        languageVersion = KotlinVersion.KOTLIN_2_4
-        jvmTarget = JvmTarget.JVM_21
-    }
-}
-
 dependencies {
-    constraints {
-        implementation(libs.androidx.core.ktx)
-    }
-
     runtimeOnly(libs.androidx.profileinstaller)
-    "baselineProfile"(project(":app:baselineprofile"))
+    "baselineProfile"(projects.app.baselineprofile)
 
     implementation(libs.kotlinx.coroutines.core)
     runtimeOnly(libs.kotlinx.coroutines.android)
@@ -138,15 +111,11 @@ dependencies {
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.window.core)
 
-    implementation(platform(libs.koin.bom))
-    implementation(libs.koin.core)
     implementation(libs.koin.core.viewmodel)
-    implementation(libs.koin.annotations)
     implementation(libs.koin.android)
     implementation(libs.koin.compose)
     implementation(libs.koin.compose.viewmodel)
 
-    implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.animation)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.runtime)
@@ -154,10 +123,10 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.material3)
 
-    implementation(project(":core"))
-    implementation(project(":domain"))
-    implementation(project(":data"))
-    implementation(project(":features:shared"))
-    implementation(project(":features:playlist"))
-    implementation(project(":features:settings"))
+    implementation(projects.core)
+    implementation(projects.domain)
+    implementation(projects.data)
+    implementation(projects.features.shared)
+    implementation(projects.features.playlist)
+    implementation(projects.features.settings)
 }

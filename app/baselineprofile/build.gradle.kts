@@ -1,27 +1,12 @@
 plugins {
-    alias(libs.plugins.android.test)
+    id("vidyamusic.android.test")
     alias(libs.plugins.baselineprofile)
 }
 
 android {
     namespace = "com.mateusrodcosta.apps.vidyamusic.baselineprofile"
-    compileSdk {
-        version = release(37) {
-            minorApiLevel = 1
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
-    }
-
-    defaultConfig {
-        minSdk = 28
-    }
 
     targetProjectPath = ":app"
-
 }
 
 // This is the configuration block for the Baseline Profile plugin.

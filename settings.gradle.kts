@@ -1,6 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
         google {
             content {
@@ -26,6 +27,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "VidyaMusic"
+
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
+
 include(":app")
 include(":app:baselineprofile")
 include(":core")
