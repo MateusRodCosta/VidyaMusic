@@ -6,7 +6,15 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mp4.Mp4Extractor
+import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -17,6 +25,7 @@ import org.koin.core.annotation.Single
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
 
+    @UnstableApi
     override fun onCreate() {
         super.onCreate()
 
@@ -25,7 +34,38 @@ class PlaybackService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .build()
 
-        val player = ExoPlayer.Builder(this)
+        val audioOnlyRenderersFactory = RenderersFactory {
+                eventHandler,
+                _,
+                audioRendererEventListener,
+                _,
+                _,
+            ->
+            arrayOf(
+                MediaCodecAudioRenderer(
+                    this,
+                    MediaCodecSelector.DEFAULT,
+                    eventHandler,
+                    audioRendererEventListener,
+                )
+            )
+        }
+
+        val mp4ExtractorsFactory = ExtractorsFactory {
+            arrayOf(
+                Mp4Extractor(
+                    SubtitleParser.Factory.UNSUPPORTED,
+                    Mp4Extractor.FLAG_EMIT_RAW_SUBTITLE_DATA,
+                )
+            )
+        }
+
+        val mediaSourceFactory = ProgressiveMediaSource.Factory(
+            DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true),
+            mp4ExtractorsFactory,
+        )
+
+        val player = ExoPlayer.Builder(this, audioOnlyRenderersFactory, mediaSourceFactory)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -49,7 +89,6 @@ class PlaybackService : MediaSessionService() {
         }
 
         val callback = object : MediaSession.Callback {
-            @UnstableApi
             override fun onPlaybackResumption(
                 mediaSession: MediaSession,
                 controller: MediaSession.ControllerInfo,

@@ -12,6 +12,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
 
         extensions.configure<ApplicationExtension> {
             configureKotlinAndroid(this)
+            configureAutoLocaleFilters(this)
         }
         configureCoreKtxConstraint()
     }
