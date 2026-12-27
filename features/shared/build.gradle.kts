@@ -5,10 +5,6 @@ plugins {
 
 android {
     namespace = "com.mateusrodcosta.apps.vidyamusic.features.shared"
-
-    defaultConfig {
-        consumerProguardFiles("consumer-proguard-rules.pro")
-    }
 }
 
 dependencies {

@@ -8,10 +8,12 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
-val keystorePropertiesFile = rootProject.file("key.properties")
-val keystoreProperties = Properties()
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(keystorePropertiesFile.inputStream())
+val keystoreProperties = providers.fileContents(
+    rootProject.layout.projectDirectory.file("key.properties"),
+).asText.orNull?.let { content ->
+    Properties().apply {
+        content.reader().use(::load)
+    }
 }
 
 android {
@@ -24,7 +26,7 @@ android {
     val minorVersionCode = 1
     // XXYZ, where XX is the baseVersionCode, Y is the minorVersionCode,
     // and Z is reserved for ABIs (which is unused, so it's always zero)
-    val versionCodeVar = baseVersionCode * 100 + minorVersionCode * 10
+    val versionCodeVar = (baseVersionCode * 100) + (minorVersionCode * 10)
 
     val baseVersionName = "3.0.2a"
     val versionNameVar = "$baseVersionName-R"
@@ -45,14 +47,12 @@ android {
             enableV3Signing = true
         }
 
-        if (keystorePropertiesFile.exists()) {
+        if (keystoreProperties != null) {
             create("release") {
-                if (keystorePropertiesFile.exists()) {
-                    keyAlias = keystoreProperties["keyAlias"] as String
-                    keyPassword = keystoreProperties["keyPassword"] as String
-                    storeFile = file(keystoreProperties["storeFile"] as String)
-                    storePassword = keystoreProperties["storePassword"] as String
-                }
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
 
                 // Enable v3 signing only, which will be used on modern Android (9+)
                 enableV1Signing = false
@@ -68,7 +68,7 @@ android {
                 enable = true
             }
 
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            signingConfig = if (keystoreProperties != null) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")
@@ -93,9 +93,13 @@ android {
     }
 }
 
+baselineProfile {
+    dexLayoutOptimization = true
+}
+
 dependencies {
     runtimeOnly(libs.androidx.profileinstaller)
-    "baselineProfile"(projects.app.baselineprofile)
+    baselineProfile(projects.app.baselineprofile)
 
     implementation(libs.kotlinx.coroutines.core)
     runtimeOnly(libs.kotlinx.coroutines.android)

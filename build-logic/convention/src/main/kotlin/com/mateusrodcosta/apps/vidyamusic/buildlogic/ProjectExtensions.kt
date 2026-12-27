@@ -18,7 +18,7 @@ internal fun Project.configureKotlinAndroid(commonExtension: CommonExtension) {
     commonExtension.apply {
         compileSdk {
             version = release(37) {
-                minorApiLevel = 1
+                minorApiLevel = 2
             }
         }
         defaultConfig.minSdk = 28
@@ -56,5 +56,7 @@ internal fun Project.configureAndroidCompose(
     commonExtension.buildFeatures.compose = true
     dependencies {
         add(bomConfiguration, platform(libs.findLibrary("androidx-compose-bom").get()))
+        add("implementation", libs.findLibrary("androidx-compose-ui-tooling-preview").get())
+        add("debugImplementation", libs.findLibrary("androidx-compose-ui-tooling").get())
     }
 }

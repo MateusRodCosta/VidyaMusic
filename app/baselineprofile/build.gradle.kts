@@ -7,12 +7,28 @@ android {
     namespace = "com.mateusrodcosta.apps.vidyamusic.baselineprofile"
 
     targetProjectPath = ":app"
+
+    @Suppress("UnstableApiUsage")
+    testOptions.managedDevices.localDevices {
+        create("pixel10aApi37") {
+            device = "Pixel 10a"
+            sdkVersion = 37
+            systemImageSource = "aosp"
+        }
+        create("pixelTabletApi36") {
+            device = "Pixel Tablet"
+            sdkVersion = 36
+            systemImageSource = "aosp"
+        }
+    }
 }
 
 // This is the configuration block for the Baseline Profile plugin.
-// You can specify to run the generators on a managed devices or connected devices.
+// You can specify to run the generators on managed devices or connected devices.
 baselineProfile {
-    useConnectedDevices = true
+    managedDevices += "pixel10aApi37"
+    managedDevices += "pixelTabletApi36"
+    useConnectedDevices = false
 }
 
 dependencies {
@@ -25,9 +41,10 @@ dependencies {
 androidComponents {
     onVariants { v ->
         val artifactsLoader = v.artifacts.getBuiltArtifactsLoader()
+        @Suppress("UnstableApiUsage")
         v.instrumentationRunnerArguments.put(
             "targetAppId",
-            v.testedApks.map { artifactsLoader.load(it)?.applicationId }
+            v.testedApks.map { artifactsLoader.load(it)?.applicationId },
         )
     }
 }

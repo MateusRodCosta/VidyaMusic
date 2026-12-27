@@ -42,6 +42,12 @@ dependencyAnalysis {
             onAny {
                 severity("fail")
             }
+            onUnusedDependencies {
+                exclude(
+                    "androidx.compose.ui:ui-tooling-preview",
+                    "androidx.compose.ui:ui-tooling",
+                )
+            }
         }
     }
 }
