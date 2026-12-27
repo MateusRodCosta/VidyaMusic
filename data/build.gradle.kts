@@ -28,6 +28,13 @@ android {
     }
 }
 
+androidComponents {
+    beforeVariants { variantBuilder ->
+        @Suppress("UnstableApiUsage")
+        variantBuilder.deviceTests.values.forEach { it.enable = false }
+    }
+}
+
 kotlin {
     compilerOptions {
         languageVersion = KotlinVersion.KOTLIN_2_4
@@ -58,10 +65,10 @@ dependencies {
     implementation(libs.ktor.client.content.negotiation)
     implementation(libs.ktor.http)
     implementation(libs.ktor.serialization)
-    api(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.ktor.serialization.kotlinx.json)
     implementation(libs.ktor.utils)
 
-    api(libs.androidx.media3.common)
+    implementation(libs.androidx.media3.common)
     implementation(libs.androidx.media3.exoplayer)
     api(libs.androidx.media3.session)
     implementation(libs.guava)
@@ -69,6 +76,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
 
-    api(project(":core"))
+    implementation(project(":core"))
     api(project(":domain"))
 }

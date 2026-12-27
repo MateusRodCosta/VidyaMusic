@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import org.koin.core.annotation.Single
 
 @Single
-class PlaylistRepositoryImpl(private val client: HttpClient) : PlaylistRepository {
+internal class PlaylistRepositoryImpl(private val client: HttpClient) : PlaylistRepository {
     override suspend fun fetchPlaylist(
         playlistConfig: PlaylistConfigEntity,
         source: PlaylistSource.Single,

@@ -27,6 +27,13 @@ android {
     }
 }
 
+androidComponents {
+    beforeVariants { variantBuilder ->
+        @Suppress("UnstableApiUsage")
+        variantBuilder.deviceTests.values.forEach { it.enable = false }
+    }
+}
+
 kotlin {
     compilerOptions {
         languageVersion = KotlinVersion.KOTLIN_2_4
@@ -50,8 +57,8 @@ dependencies {
     api(libs.androidx.compose.foundation)
     api(libs.androidx.compose.runtime)
     api(libs.androidx.compose.ui)
-    api(libs.androidx.compose.material.icons.core)
-    api(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.compose.material.icons.extended)
     api(libs.androidx.compose.material3)
 
     api(project(":core"))

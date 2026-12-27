@@ -28,6 +28,13 @@ android {
     }
 }
 
+androidComponents {
+    beforeVariants { variantBuilder ->
+        @Suppress("UnstableApiUsage")
+        variantBuilder.deviceTests.values.forEach { it.enable = false }
+    }
+}
+
 kotlin {
     compilerOptions {
         languageVersion = KotlinVersion.KOTLIN_2_4
@@ -46,7 +53,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.common)
     implementation(libs.androidx.lifecycle.runtime.compose)
     api(libs.androidx.lifecycle.viewmodel)
-    api(libs.androidx.media3.session)
     api(libs.androidx.window.core)
 
     api(platform(libs.koin.bom))
@@ -67,6 +73,5 @@ dependencies {
     implementation(libs.lazycolumnscrollbar)
 
     api(project(":domain"))
-    api(project(":data"))
     implementation(project(":features:shared"))
 }

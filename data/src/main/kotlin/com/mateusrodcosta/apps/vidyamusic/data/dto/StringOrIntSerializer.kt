@@ -11,7 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
-object StringOrIntSerializer : KSerializer<String> {
+internal object StringOrIntSerializer : KSerializer<String> {
     override val descriptor: SerialDescriptor =
         PrimitiveSerialDescriptor("StringOrIntSerializer", PrimitiveKind.STRING)
 

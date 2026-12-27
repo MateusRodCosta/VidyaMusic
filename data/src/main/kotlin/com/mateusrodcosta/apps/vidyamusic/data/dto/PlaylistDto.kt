@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class PlaylistDto(
+internal data class PlaylistDto(
     val changelog: String,
     val url: String,
     val ext: String,

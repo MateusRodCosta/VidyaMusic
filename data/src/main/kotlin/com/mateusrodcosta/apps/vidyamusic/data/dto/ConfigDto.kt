@@ -6,13 +6,13 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class ConfigFileDto(
+internal data class ConfigFileDto(
     @SerialName("default_playlist") val defaultPlaylist: String,
     val playlists: List<PlaylistConfigDto>,
 )
 
 @Serializable
-data class PlaylistConfigDto(
+internal data class PlaylistConfigDto(
     val id: String,
     val order: Int,
     val name: String,
@@ -23,7 +23,7 @@ data class PlaylistConfigDto(
 )
 
 @Serializable
-data class ExtrasDto(
+internal data class ExtrasDto(
     @SerialName("source_path") val sourcePath: String? = null,
     @SerialName("component_playlists") val componentPlaylists: List<String>? = null,
 )

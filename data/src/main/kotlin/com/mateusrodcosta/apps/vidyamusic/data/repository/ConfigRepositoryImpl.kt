@@ -14,10 +14,10 @@ import org.koin.core.annotation.PropertyValue
 import org.koin.core.annotation.Single
 
 @PropertyValue("config.filename")
-val DEFAULT_CONFIG_FILENAME = "config.json"
+internal val DEFAULT_CONFIG_FILENAME = "config.json"
 
 @Single
-class ConfigRepositoryImpl(
+internal class ConfigRepositoryImpl(
     private val fileReader: AssetFileReader,
     private val jsonParser: Json,
     @Property("config.filename") private val configFileName: String,

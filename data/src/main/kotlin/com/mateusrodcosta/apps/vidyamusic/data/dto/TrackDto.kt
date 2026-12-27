@@ -4,7 +4,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class TrackDto(
+internal data class TrackDto(
     val id: Int,
     val game: String,
     val title: String,

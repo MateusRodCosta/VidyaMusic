@@ -17,13 +17,13 @@ import org.koin.core.annotation.Single
 class DataModule {
 
     @Single
-    fun provideJson(): Json = Json {
+    internal fun provideJson(): Json = Json {
         ignoreUnknownKeys = true
         isLenient = true
     }
 
     @Single
-    fun provideHttpClient(json: Json): HttpClient = HttpClient(CIO) {
+    internal fun provideHttpClient(json: Json): HttpClient = HttpClient(CIO) {
         install(ContentNegotiation) {
             json(json)
         }

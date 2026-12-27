@@ -35,7 +35,7 @@ import org.koin.core.annotation.Single
 import kotlin.time.Duration.Companion.milliseconds
 
 @Single
-class AudioControllerImpl(
+internal class AudioControllerImpl(
     private val context: Context,
     private val trackMapper: TrackMapper
 ) : AudioController {

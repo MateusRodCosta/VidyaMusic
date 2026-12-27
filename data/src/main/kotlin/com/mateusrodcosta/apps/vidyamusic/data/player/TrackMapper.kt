@@ -8,7 +8,7 @@ import com.mateusrodcosta.apps.vidyamusic.domain.entity.TrackEntity
 import org.koin.core.annotation.Single
 
 @Single
-class TrackMapper(private val context: Context) {
+internal class TrackMapper(private val context: Context) {
 
     private val artworkUri = "android.resource://${context.packageName}/drawable/cover_art".toUri()
 

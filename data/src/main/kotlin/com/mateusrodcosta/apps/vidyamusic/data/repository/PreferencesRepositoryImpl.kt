@@ -16,7 +16,7 @@ import org.koin.core.annotation.Single
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Single
-class PreferencesRepositoryImpl(private val context: Context) : PreferencesRepository {
+internal class PreferencesRepositoryImpl(private val context: Context) : PreferencesRepository {
     private val THEME_KEY = stringPreferencesKey("theme_mode")
     private val DYNAMIC_COLOR_KEY = booleanPreferencesKey("dynamic_color")
     private val PRIMARY_ON_ROSTER_KEY = booleanPreferencesKey("primary_on_roster")

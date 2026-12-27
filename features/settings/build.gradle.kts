@@ -28,6 +28,13 @@ android {
     }
 }
 
+androidComponents {
+    beforeVariants { variantBuilder ->
+        @Suppress("UnstableApiUsage")
+        variantBuilder.deviceTests.values.forEach { it.enable = false }
+    }
+}
+
 kotlin {
     compilerOptions {
         languageVersion = KotlinVersion.KOTLIN_2_4
@@ -43,7 +50,6 @@ dependencies {
     api(libs.kotlinx.coroutines.core)
 
     api(libs.androidx.lifecycle.viewmodel)
-    api(libs.androidx.media3.session)
 
     api(platform(libs.koin.bom))
     api(libs.koin.core)
@@ -66,6 +72,5 @@ dependencies {
 
     api(project(":core"))
     api(project(":domain"))
-    api(project(":data"))
     implementation(project(":features:shared"))
 }
