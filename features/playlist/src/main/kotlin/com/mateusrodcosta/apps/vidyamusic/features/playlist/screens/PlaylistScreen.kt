@@ -1,6 +1,8 @@
 package com.mateusrodcosta.apps.vidyamusic.features.playlist.screens
 
+import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -91,6 +94,7 @@ fun PlaylistScreen(
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
 ) {
     val useLandscapeLayout = shouldShowLandscape(windowSizeClass)
+    val context = LocalContext.current
     val statusBarsPaddings = WindowInsets.statusBars.asPaddingValues()
     val navigationBarPaddings = WindowInsets.navigationBars.asPaddingValues()
 
@@ -101,6 +105,7 @@ fun PlaylistScreen(
 
     val currentTrack by viewModel.currentTrack.collectAsStateWithLifecycle()
     val playerState by viewModel.playerState.collectAsStateWithLifecycle()
+    val isRepeatOneEnabled by viewModel.isRepeatOneEnabled.collectAsStateWithLifecycle()
     val currentPositionState = viewModel.currentPositionMs.collectAsStateWithLifecycle()
     val bufferedPositionState = viewModel.bufferedPositionMs.collectAsStateWithLifecycle()
     val durationState = viewModel.durationMs.collectAsStateWithLifecycle()
@@ -206,6 +211,12 @@ fun PlaylistScreen(
     val isSheetExpanded =
         sheetState.currentValue == SheetValue.Expanded ||
             sheetState.targetValue == SheetValue.Expanded
+    val sheetCornerRadius by animateDpAsState(
+        targetValue = if (isSheetExpanded) 0.dp else 16.dp,
+        label = "sheetCornerRadius",
+    )
+    val unknownPlaylistLabel = stringResource(RPlaylist.string.playlist_unknown)
+    val shareTrackChooserTitle = stringResource(RPlaylist.string.playlist_share_track_chooser_title)
     BackHandler(enabled = currentTrack != null && isSheetExpanded) {
         coroutineScope.launch {
             sheetState.partialExpand()
@@ -238,8 +249,9 @@ fun PlaylistScreen(
                         ) {
                             FullScreenPlayer(
                                 track = activeTrack,
-                                playlistName = state.selectedPlaylist?.name ?: "Unknown",
+                                playlistName = state.selectedPlaylist?.name ?: unknownPlaylistLabel,
                                 state = playerState,
+                                isRepeatOneEnabled = isRepeatOneEnabled,
                                 currentPositionMs = { currentPositionState.value },
                                 bufferedPositionMs = { bufferedPositionState.value },
                                 durationMs = { durationState.value },
@@ -247,6 +259,23 @@ fun PlaylistScreen(
                                 onPlayPauseClick = { viewModel.togglePlayPause() },
                                 onNextClick = { viewModel.skipToNext() },
                                 onPreviousClick = { viewModel.skipToPrevious() },
+                                onToggleRepeatMode = { viewModel.toggleRepeatMode() },
+                                onShareClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_SUBJECT,
+                                            "${activeTrack.title} — ${activeTrack.game}",
+                                        )
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "${activeTrack.title} (${activeTrack.game})\n${activeTrack.url}",
+                                        )
+                                    }
+                                    context.startActivity(
+                                        Intent.createChooser(shareIntent, shareTrackChooserTitle),
+                                    )
+                                },
                                 onCollapseClick = {
                                     coroutineScope.launch {
                                         sheetState.partialExpand()
@@ -276,8 +305,7 @@ fun PlaylistScreen(
                         ) {
                             MiniPlayer(
                                 track = activeTrack,
-                                isPlaying = playerState == PlayerState.PLAYING,
-                                isBuffering = playerState == PlayerState.BUFFERING,
+                                playerState = playerState,
                                 currentPositionMs = { currentPositionState.value },
                                 bufferedPositionMs = { bufferedPositionState.value },
                                 durationMs = { durationState.value },
@@ -299,7 +327,10 @@ fun PlaylistScreen(
         sheetPeekHeight = peekHeight,
         sheetDragHandle = null,
         sheetContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-        sheetShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+        sheetShape = RoundedCornerShape(
+            topStart = sheetCornerRadius,
+            topEnd = sheetCornerRadius,
+        ),
         sheetSwipeEnabled = currentTrack != null,
         snackbarHost = { hostState ->
             val needsNavBarPadding =

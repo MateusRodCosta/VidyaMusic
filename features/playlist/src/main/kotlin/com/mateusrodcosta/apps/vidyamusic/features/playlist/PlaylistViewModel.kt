@@ -37,6 +37,7 @@ class PlaylistViewModel(
     val currentPositionMs = audioController.currentPositionMs
     val bufferedPositionMs = audioController.bufferedPositionMs
     val durationMs = audioController.durationMs
+    val isRepeatOneEnabled = audioController.isRepeatOneEnabled
 
     val usePrimaryOnRoster = preferencesRepository.usePrimaryOnRoster
 
@@ -160,5 +161,9 @@ class PlaylistViewModel(
 
     fun seekTo(positionMs: Long) {
         audioController.seekTo(positionMs)
+    }
+
+    fun toggleRepeatMode() {
+        audioController.toggleRepeatMode()
     }
 }

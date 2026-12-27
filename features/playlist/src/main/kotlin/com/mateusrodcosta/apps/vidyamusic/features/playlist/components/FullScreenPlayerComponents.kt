@@ -4,6 +4,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,11 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,11 +47,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mateusrodcosta.apps.vidyamusic.domain.entity.TrackEntity
+import com.mateusrodcosta.apps.vidyamusic.domain.player.PlayerState
+import java.util.Locale
 import com.mateusrodcosta.apps.vidyamusic.features.playlist.R as RPlaylist
 import com.mateusrodcosta.apps.vidyamusic.features.shared.R as RShared
 
@@ -67,7 +77,7 @@ fun FullScreenPlayerHeader(
             modifier = Modifier.testTag("full_player_collapse"),
         ) {
             Icon(
-                imageVector = Icons.Default.KeyboardArrowDown,
+                imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = stringResource(RPlaylist.string.description_icon_collapse_player),
                 modifier = Modifier.size(32.dp),
                 tint = MaterialTheme.colorScheme.onSurface,
@@ -209,8 +219,20 @@ fun FullScreenPlayerSeekBar(
         }
         sliderState.value = sliderValue
 
+        val displaySeconds = displayPosition / 1000L
+        val totalSeconds = currentDurationMs / 1000L
+        val elapsedText = remember(displaySeconds) { formatDurationSeconds(displaySeconds) }
+        val durationText = remember(totalSeconds) { formatDurationSeconds(totalSeconds) }
+        val seekbarContentDescription = stringResource(RPlaylist.string.description_seekbar)
+        val seekbarStateDescription = stringResource(
+            RPlaylist.string.playlist_seekbar_state_description,
+            elapsedText,
+            durationText,
+        )
+
         Slider(
             state = sliderState,
+            enabled = currentDurationMs > 0L,
             onValueChange = { value ->
                 dragPosition = if (currentDurationMs > 0L) {
                     value.toLong().coerceIn(0L, currentDurationMs)
@@ -221,12 +243,16 @@ fun FullScreenPlayerSeekBar(
             onValueChangeFinished = {
                 val target = dragPosition
                 dragPosition = null
-                if (target != null && currentDurationMs > 0L) {
+                if ((target != null) && (currentDurationMs > 0L)) {
                     onSeek(target.coerceIn(0L, currentDurationMs))
                 }
             },
             modifier = Modifier
                 .fillMaxWidth()
+                .semantics {
+                    contentDescription = seekbarContentDescription
+                    stateDescription = seekbarStateDescription
+                }
                 .testTag("full_player_seekbar"),
             thumb = {
                 Spacer(
@@ -260,10 +286,9 @@ fun FullScreenPlayerSeekBar(
             },
         )
 
-        val displaySeconds = displayPosition / 1000L
-        val totalSeconds = currentDurationMs / 1000L
-        val elapsedText = remember(displaySeconds) { formatDurationSeconds(displaySeconds) }
-        val durationText = remember(totalSeconds) { formatDurationSeconds(totalSeconds) }
+        val timestampStyle = MaterialTheme.typography.labelMedium.copy(
+            fontFeatureSettings = "tnum",
+        )
 
         Row(
             modifier = Modifier
@@ -273,12 +298,12 @@ fun FullScreenPlayerSeekBar(
         ) {
             Text(
                 text = elapsedText,
-                style = MaterialTheme.typography.labelMedium,
+                style = timestampStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = durationText,
-                style = MaterialTheme.typography.labelMedium,
+                style = timestampStyle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -287,13 +312,23 @@ fun FullScreenPlayerSeekBar(
 
 @Composable
 fun FullScreenPlayerControls(
-    isPlaying: Boolean,
+    playerState: PlayerState,
+    isRepeatOneEnabled: Boolean,
     onPlayPauseClick: () -> Unit,
     onPreviousClick: () -> Unit,
     onNextClick: () -> Unit,
+    onToggleRepeatMode: () -> Unit,
+    onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
     useLandscapeLayout: Boolean = false,
 ) {
+    val isPlaying = playerState == PlayerState.PLAYING
+    val isBuffering = playerState == PlayerState.BUFFERING
+    val secondaryButtonSize = if (useLandscapeLayout) 44.dp else 48.dp
+    val secondaryIconSize = if (useLandscapeLayout) 22.dp else 24.dp
+    val skipButtonSize = if (useLandscapeLayout) 48.dp else 56.dp
+    val skipIconSize = if (useLandscapeLayout) 24.dp else 32.dp
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -302,13 +337,35 @@ fun FullScreenPlayerControls(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(
-            onClick = onPreviousClick,
-            modifier = Modifier.size(if (useLandscapeLayout) 48.dp else 64.dp),
+            onClick = onToggleRepeatMode,
+            modifier = Modifier
+                .size(secondaryButtonSize)
+                .testTag("full_player_repeat"),
         ) {
             Icon(
-                imageVector = Icons.Default.SkipPrevious,
+                imageVector = if (isRepeatOneEnabled) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                contentDescription = if (isRepeatOneEnabled) {
+                    stringResource(RPlaylist.string.description_icon_repeat_one)
+                } else {
+                    stringResource(RPlaylist.string.description_icon_repeat_all)
+                },
+                modifier = Modifier.size(secondaryIconSize),
+                tint = if (isRepeatOneEnabled) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+        }
+
+        IconButton(
+            onClick = onPreviousClick,
+            modifier = Modifier.size(skipButtonSize),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.SkipPrevious,
                 contentDescription = stringResource(RPlaylist.string.description_icon_skip_previous),
-                modifier = Modifier.size(if (useLandscapeLayout) 24.dp else 32.dp),
+                modifier = Modifier.size(skipIconSize),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -324,33 +381,69 @@ fun FullScreenPlayerControls(
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         ) {
-            Icon(
-                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                contentDescription = if (isPlaying) {
-                    stringResource(RPlaylist.string.description_icon_pause)
-                } else {
-                    stringResource(RPlaylist.string.description_icon_play)
-                },
-                modifier = Modifier.size(if (useLandscapeLayout) 32.dp else 40.dp),
-            )
+            if (isBuffering) {
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(if (useLandscapeLayout) 46.dp else 58.dp),
+                        strokeWidth = 3.dp,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.Pause,
+                        contentDescription = stringResource(RPlaylist.string.description_icon_pause),
+                        modifier = Modifier.size(if (useLandscapeLayout) 24.dp else 30.dp),
+                    )
+                }
+            } else {
+                Icon(
+                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (isPlaying) {
+                        stringResource(RPlaylist.string.description_icon_pause)
+                    } else {
+                        stringResource(RPlaylist.string.description_icon_play)
+                    },
+                    modifier = Modifier.size(if (useLandscapeLayout) 32.dp else 40.dp),
+                )
+            }
         }
 
         IconButton(
             onClick = onNextClick,
-            modifier = Modifier.size(if (useLandscapeLayout) 48.dp else 64.dp),
+            modifier = Modifier.size(skipButtonSize),
         ) {
             Icon(
-                imageVector = Icons.Default.SkipNext,
+                imageVector = Icons.Rounded.SkipNext,
                 contentDescription = stringResource(RPlaylist.string.description_icon_skip_next),
-                modifier = Modifier.size(if (useLandscapeLayout) 24.dp else 32.dp),
+                modifier = Modifier.size(skipIconSize),
                 tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        IconButton(
+            onClick = onShareClick,
+            modifier = Modifier
+                .size(secondaryButtonSize)
+                .testTag("full_player_share"),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Share,
+                contentDescription = stringResource(RPlaylist.string.description_icon_share_track),
+                modifier = Modifier.size(secondaryIconSize),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
 }
 
-private fun formatDurationSeconds(totalSeconds: Long): String {
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-    return String.format("%d:%02d", minutes, seconds)
+internal fun formatDurationSeconds(totalSeconds: Long): String {
+    val safeSeconds = totalSeconds.coerceAtLeast(0L)
+    val hours = safeSeconds / 3600L
+    val minutes = (safeSeconds % 3600L) / 60L
+    val seconds = safeSeconds % 60L
+    return if (hours > 0L) {
+        String.format(Locale.getDefault(), "%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format(Locale.getDefault(), "%d:%02d", minutes, seconds)
+    }
 }

@@ -6,12 +6,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +30,7 @@ fun FullScreenPlayer(
     track: TrackEntity,
     playlistName: String,
     state: PlayerState,
+    isRepeatOneEnabled: Boolean,
     currentPositionMs: () -> Long,
     bufferedPositionMs: () -> Long,
     durationMs: () -> Long,
@@ -32,6 +38,8 @@ fun FullScreenPlayer(
     onPlayPauseClick: () -> Unit,
     onNextClick: () -> Unit,
     onPreviousClick: () -> Unit,
+    onToggleRepeatMode: () -> Unit,
+    onShareClick: () -> Unit,
     onCollapseClick: () -> Unit,
     statusBarPaddings: PaddingValues,
     navigationBarPaddings: PaddingValues,
@@ -39,11 +47,11 @@ fun FullScreenPlayer(
     useLandscapeLayout: Boolean = false,
 ) {
     val isPlaying = state == PlayerState.PLAYING
-    val isPlaybackActive = isPlaying || state == PlayerState.BUFFERING
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(
                 top = statusBarPaddings.calculateTopPadding(),
                 bottom = navigationBarPaddings.calculateBottomPadding(),
@@ -64,7 +72,7 @@ fun FullScreenPlayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        horizontal = 48.dp,
+                        horizontal = 32.dp,
                         vertical = 16.dp,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
@@ -106,10 +114,13 @@ fun FullScreenPlayer(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     FullScreenPlayerControls(
-                        isPlaying = isPlaybackActive,
+                        playerState = state,
+                        isRepeatOneEnabled = isRepeatOneEnabled,
                         onPlayPauseClick = onPlayPauseClick,
                         onPreviousClick = onPreviousClick,
                         onNextClick = onNextClick,
+                        onToggleRepeatMode = onToggleRepeatMode,
+                        onShareClick = onShareClick,
                         useLandscapeLayout = true,
                     )
                 }
@@ -146,10 +157,13 @@ fun FullScreenPlayer(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     FullScreenPlayerControls(
-                        isPlaying = isPlaybackActive,
+                        playerState = state,
+                        isRepeatOneEnabled = isRepeatOneEnabled,
                         onPlayPauseClick = onPlayPauseClick,
                         onPreviousClick = onPreviousClick,
                         onNextClick = onNextClick,
+                        onToggleRepeatMode = onToggleRepeatMode,
+                        onShareClick = onShareClick,
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))

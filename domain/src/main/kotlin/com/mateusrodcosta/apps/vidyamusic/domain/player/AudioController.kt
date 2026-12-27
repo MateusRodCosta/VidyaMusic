@@ -11,6 +11,7 @@ interface AudioController {
     val currentPositionMs: StateFlow<Long>
     val durationMs: StateFlow<Long>
     val bufferedPositionMs: StateFlow<Long>
+    val isRepeatOneEnabled: StateFlow<Boolean>
 
     fun startPlaylist(
         tracks: List<TrackEntity>,
@@ -27,4 +28,5 @@ interface AudioController {
     fun skipToNext()
     fun skipToPrevious()
     fun seekTo(positionMs: Long)
+    fun toggleRepeatMode()
 }

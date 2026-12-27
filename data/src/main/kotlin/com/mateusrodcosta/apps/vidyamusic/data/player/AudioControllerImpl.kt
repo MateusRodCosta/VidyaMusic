@@ -55,6 +55,9 @@ class AudioControllerImpl(
     private val _durationMs = MutableStateFlow(0L)
     override val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
 
+    private val _isRepeatOneEnabled = MutableStateFlow(false)
+    override val isRepeatOneEnabled: StateFlow<Boolean> = _isRepeatOneEnabled.asStateFlow()
+
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val controllerDeferred = CompletableDeferred<MediaController>()
     private var progressJob: Job? = null
@@ -114,6 +117,10 @@ class AudioControllerImpl(
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = updateState()
         override fun onTimelineChanged(timeline: Timeline, reason: Int) = updateState()
 
+        override fun onRepeatModeChanged(repeatMode: Int) {
+            _isRepeatOneEnabled.value = repeatMode == Player.REPEAT_MODE_ONE
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val trackId = mediaItem?.mediaId?.toIntOrNull()
             _currentTrack.value = trackId?.let { tracksById[it] }
@@ -161,6 +168,7 @@ class AudioControllerImpl(
             else -> PlayerState.IDLE
         }
 
+        _isRepeatOneEnabled.value = player.repeatMode == Player.REPEAT_MODE_ONE
         syncProgress()
 
         if (player.isPlaying && hasProgressSubscribers) {
@@ -324,6 +332,19 @@ class AudioControllerImpl(
         _currentPositionMs.value = targetPosition
         withController { player ->
             player.seekTo(targetPosition)
+        }
+    }
+
+    override fun toggleRepeatMode() {
+        val nextRepeatOne = !_isRepeatOneEnabled.value
+        _isRepeatOneEnabled.value = nextRepeatOne
+        withController { player ->
+            val targetMode = if (nextRepeatOne) {
+                Player.REPEAT_MODE_ONE
+            } else {
+                Player.REPEAT_MODE_ALL
+            }
+            player.repeatMode = targetMode
         }
     }
 

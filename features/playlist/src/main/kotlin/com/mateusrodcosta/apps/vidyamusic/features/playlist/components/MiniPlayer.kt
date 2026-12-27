@@ -11,10 +11,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,12 +34,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mateusrodcosta.apps.vidyamusic.domain.entity.TrackEntity
+import com.mateusrodcosta.apps.vidyamusic.domain.player.PlayerState
 import com.mateusrodcosta.apps.vidyamusic.features.playlist.R as RPlaylist
 
 @Composable
 fun MiniPlayer(
     track: TrackEntity,
-    isPlaying: Boolean,
+    playerState: PlayerState,
     currentPositionMs: () -> Long,
     bufferedPositionMs: () -> Long,
     durationMs: () -> Long,
@@ -46,9 +49,9 @@ fun MiniPlayer(
     onSeek: (Long) -> Unit,
     onExpandClick: () -> Unit,
     modifier: Modifier = Modifier,
-    isBuffering: Boolean = false,
 ) {
-    val showPauseAction = isPlaying || isBuffering
+    val isPlaying = playerState == PlayerState.PLAYING
+    val isBuffering = playerState == PlayerState.BUFFERING
 
     Box(
         modifier = modifier
@@ -60,8 +63,11 @@ fun MiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(80.dp)
-                .clickable(onClick = onExpandClick)
-                .padding(start = 16.dp, end = 24.dp, top = 8.dp, bottom = 8.dp)
+                .clickable(
+                    onClickLabel = stringResource(RPlaylist.string.description_expand_player),
+                    onClick = onExpandClick,
+                )
+                .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
                 .testTag("miniplayer_content"),
         ) {
             Column(
@@ -80,6 +86,7 @@ fun MiniPlayer(
                 Text(
                     modifier = Modifier.basicMarquee(iterations = marqueeIterations),
                     text = track.game,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                 )
@@ -89,22 +96,39 @@ fun MiniPlayer(
                 onClick = onPlayPauseClick,
                 modifier = Modifier.testTag("miniplayer_playpause"),
             ) {
-                Icon(
-                    imageVector = if (showPauseAction) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (showPauseAction) {
-                        stringResource(RPlaylist.string.description_icon_pause)
-                    } else {
-                        stringResource(RPlaylist.string.description_icon_play)
-                    },
-                    tint = MaterialTheme.colorScheme.primary,
-                )
+                if (isBuffering) {
+                    Box(contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(30.dp),
+                            strokeWidth = 2.5.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                        )
+                        Icon(
+                            imageVector = Icons.Rounded.Pause,
+                            contentDescription = stringResource(RPlaylist.string.description_icon_pause),
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (isPlaying) {
+                            stringResource(RPlaylist.string.description_icon_pause)
+                        } else {
+                            stringResource(RPlaylist.string.description_icon_play)
+                        },
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
             IconButton(
                 onClick = onNextClick,
                 modifier = Modifier.testTag("miniplayer_next"),
             ) {
                 Icon(
-                    imageVector = Icons.Default.SkipNext,
+                    imageVector = Icons.Rounded.SkipNext,
                     contentDescription = stringResource(RPlaylist.string.description_icon_skip_next),
                     tint = MaterialTheme.colorScheme.primary,
                 )
