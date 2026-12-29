@@ -69,6 +69,7 @@ android {
             optimization {
                 enable = true
             }
+            proguardFiles("proguard-rules.pro")
             @Suppress("UnstableApiUsage")
             vcsInfo {
                 include = false

@@ -5,13 +5,18 @@ import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.analytics.DefaultAnalyticsCollector
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.BandwidthMeter
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.extractor.text.SubtitleParser
@@ -65,7 +70,15 @@ class PlaybackService : MediaSessionService() {
             mp4ExtractorsFactory,
         )
 
-        val player = ExoPlayer.Builder(this, audioOnlyRenderersFactory, mediaSourceFactory)
+        val player = ExoPlayer.Builder(
+            this,
+            audioOnlyRenderersFactory,
+            mediaSourceFactory,
+            DefaultTrackSelector(this),
+            DefaultLoadControl(),
+            BandwidthMeter.NO_OP,
+            DefaultAnalyticsCollector(Clock.DEFAULT),
+        )
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setAudioAttributes(audioAttributes, true)
             .setHandleAudioBecomingNoisy(true)
@@ -99,7 +112,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         val builder = MediaSession.Builder(this, player)
-        builder.setCallback(callback)
+            .setCallback(callback)
         if (pendingIntent != null) {
             builder.setSessionActivity(pendingIntent)
         }
