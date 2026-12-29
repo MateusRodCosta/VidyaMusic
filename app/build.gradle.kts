@@ -86,6 +86,15 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
+
+        // Workaround for androidx.baselineprofile 1.5.0 + AGP 9.3+ optimization DSL:
+        // ensure nonMinifiedRelease disables optimization.enable so generated profiles are unobfuscated.
+        create("nonMinifiedRelease") {
+            initWith(getByName("release"))
+            optimization {
+                enable = false
+            }
+        }
     }
 
     androidResources {

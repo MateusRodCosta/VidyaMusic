@@ -6,6 +6,10 @@ plugins {
 android {
     namespace = "com.mateusrodcosta.apps.vidyamusic.baselineprofile"
 
+    defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
     targetProjectPath = ":app"
 
     @Suppress("UnstableApiUsage")
