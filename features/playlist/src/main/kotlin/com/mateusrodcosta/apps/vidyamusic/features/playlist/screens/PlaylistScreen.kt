@@ -2,6 +2,7 @@ package com.mateusrodcosta.apps.vidyamusic.features.playlist.screens
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,6 +125,8 @@ fun PlaylistScreen(
 
     val listState = rememberLazyListState()
     val tracks = state.selectedPlaylist?.tracks ?: emptyList()
+
+    ReportDrawnWhen { tracks.isNotEmpty() }
 
     val indicatorLabels = remember(tracks) {
         if (tracks.isEmpty()) return@remember emptyList()
