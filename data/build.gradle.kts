@@ -8,6 +8,10 @@ android {
     namespace = "com.mateusrodcosta.apps.vidyamusic.data"
 }
 
+configurations.configureEach {
+    exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-slf4j")
+}
+
 dependencies {
     api(libs.kotlinx.coroutines.core)
     api(libs.kotlinx.serialization.core)
