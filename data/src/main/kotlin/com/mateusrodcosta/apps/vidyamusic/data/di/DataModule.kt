@@ -2,7 +2,7 @@ package com.mateusrodcosta.apps.vidyamusic.data.di
 
 import com.mateusrodcosta.apps.vidyamusic.domain.di.DomainModule
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
+import io.ktor.client.engine.android.Android
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
@@ -23,7 +23,7 @@ class DataModule {
     }
 
     @Single
-    internal fun provideHttpClient(json: Json): HttpClient = HttpClient(CIO) {
+    internal fun provideHttpClient(json: Json): HttpClient = HttpClient(Android) {
         install(ContentNegotiation) {
             json(json)
         }
