@@ -1,3 +1,5 @@
+import com.mikepenz.aboutlibraries.plugin.DuplicateMode
+import com.mikepenz.aboutlibraries.plugin.DuplicateRule
 import java.util.Properties
 
 plugins {
@@ -67,6 +69,10 @@ android {
             optimization {
                 enable = true
             }
+            @Suppress("UnstableApiUsage")
+            vcsInfo {
+                include = false
+            }
 
             signingConfig = if (keystoreProperties != null) {
                 signingConfigs.getByName("release")
@@ -90,6 +96,35 @@ android {
         // For https://gitlab.com/fdroid/fdroidserver/-/work_items/1056
         // Dependency Metadata Block is kept for Google Play Console's AABs
         includeInApk = false
+    }
+    packaging {
+        resources {
+            excludes += setOf(
+                "DebugProbesKt.bin",
+                "kotlin/*.kotlin_builtins",
+                "kotlin/**/*.kotlin_builtins",
+                "META-INF/**/LICENSE.txt",
+                "META-INF/native-image/**",
+                "META-INF/com/mikepenz/aboutlibraries-core/verification.properties",
+            )
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.resources.excludes.add("META-INF/*.version")
+    }
+}
+
+aboutLibraries {
+    library {
+        mergePlatformArtifacts = true
+        duplicationMode = DuplicateMode.MERGE
+        duplicationRule = DuplicateRule.SIMPLE
+    }
+    export {
+        excludeFields.addAll("Scm.connection", "Scm.developerConnection")
     }
 }
 

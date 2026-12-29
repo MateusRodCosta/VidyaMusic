@@ -1,3 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools"
+    tools:discard="@drawable/media3_icon_a*,@drawable/media3_icon_b*,@drawable/media3_icon_c*,@drawable/media3_icon_f*,@drawable/media3_icon_h*,@drawable/media3_icon_m*,@drawable/media3_icon_playback_*,@drawable/media3_icon_playlist_*,@drawable/media3_icon_plus*,@drawable/media3_icon_q*,@drawable/media3_icon_r*,@drawable/media3_icon_s*,@drawable/media3_icon_t*,@drawable/media3_icon_v*"
     tools:keep="@raw/aboutlibraries,@drawable/cover_art" />
