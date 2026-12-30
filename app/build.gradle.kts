@@ -139,7 +139,11 @@ aboutLibraries {
 }
 
 baselineProfile {
-    dexLayoutOptimization = true
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+    // Keep release APK strictly Single-DEX (~26K methods < 64K limit) while keeping
+    // Startup Profile generation (startup-prof.txt) and ART startup flags in baseline.prof intact.
+    dexLayoutOptimization = false
 }
 
 dependencies {
